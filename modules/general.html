@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM General - Daily remarks and general updates.">
+  <title>General | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Daily Remarks</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">General</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-secondary btn-sm" id="btnExportRemarks">Export</button>
+        <button class="btn btn-primary" id="btnCreateRemark">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Remark
+        </button>
+      </div>
+    </div>
+
+    <div class="card mb-6">
+      <div class="card-header"><h4>All Remarks</h4></div>
+      <div class="card-body p-0">
+        <div class="table-toolbar p-4 border-b">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="remarkSearch" placeholder="Search remarks...">
+            </div>
+            <select class="form-select" id="filterCategory" style="width:140px;">
+              <option value="all">All Categories</option>
+              <option value="Sales">Sales</option>
+              <option value="Support">Support</option>
+              <option value="Development">Development</option>
+              <option value="HR">HR</option>
+              <option value="General">General</option>
+            </select>
+            <input type="date" class="form-control" id="filterDate" title="Filter by exact date">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table" id="remarksTable">
+            <thead>
+              <tr>
+                <th data-sort="date" style="width:120px;">Date</th>
+                <th data-sort="createdByName" style="width:180px;">Employee</th>
+                <th data-sort="category" style="width:130px;">Category</th>
+                <th data-sort="remark">Remark</th>
+                <th style="width:80px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="remarksBody"></tbody>
+          </table>
+        </div>
+        <div id="remarksPagination" style="padding:var(--space-3);"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    let remPage = 1;
+    const PER_PAGE = 15;
+    let sortField = 'date', sortDir = 'desc';
+    let filteredRemarks = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('remarkSearch').addEventListener('input', debounce(() => { remPage = 1; renderRemarks(); }, 300));
+      document.getElementById('filterCategory').addEventListener('change', () => { remPage = 1; renderRemarks(); });
+      document.getElementById('filterDate').addEventListener('change', () => { remPage = 1; renderRemarks(); });
+      
+      document.getElementById('btnCreateRemark').addEventListener('click', openRemarkForm);
+      document.getElementById('btnExportRemarks').addEventListener('click', exportRemarks);
+
+      RBAC.hideIfCannot('general', 'create', '#btnCreateRemark');
+      RBAC.hideIfCannot('general', 'export', '#btnExportRemarks');
+
+      initSort();
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+      
+      renderRemarks();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create' && RBAC.can('general', 'create')) {
+        openRemarkForm();
+      }
+    }
+
+    /* ==================== SORTING & TABLE ==================== */
+    function initSort() {
+      const table = document.getElementById('remarksTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortField = f; sortDir = 'asc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          remPage = 1; renderRemarks();
+        });
+      });
+    }
+
+    function renderRemarks() {
+      const search = document.getElementById('remarkSearch').value.trim().toLowerCase();
+      const cat = document.getElementById('filterCategory').value;
+      const date = document.getElementById('filterDate').value;
+      
+      const session = Auth.getSession();
+      let remarks = DB.get('remarks');
+
+      // Non-admins and non-managers only see their own remarks unless they have full view rights
+      if (!RBAC.can('general', 'edit') && session.role !== 'admin' && session.role !== 'manager') {
+        remarks = remarks.filter(r => r.createdBy === session.userId);
+      }
+
+      if (search) remarks = remarks.filter(r => [r.remark, r.createdByName].some(f => f && String(f).toLowerCase().includes(search)));
+      if (cat !== 'all') remarks = remarks.filter(r => r.category === cat);
+      if (date) remarks = remarks.filter(r => (r.date || '').startsWith(date));
+
+      remarks = DB.sort(remarks, sortField, sortDir);
+      filteredRemarks = remarks;
+
+      const paged = DB.paginate('remarks', remPage, PER_PAGE, remarks);
+      const tbody = document.getElementById('remarksBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="table-empty"><div class="empty-title">No remarks found</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(r => `
+          <tr>
+            <td class="text-sm">${DateHelper.format(r.date, 'short')}</td>
+            <td class="font-medium">${escapeHtml(r.createdByName)}</td>
+            <td><span class="badge badge-gray">${escapeHtml(r.category)}</span></td>
+            <td class="text-sm" style="max-width:300px;white-space:pre-wrap;">${escapeHtml(r.remark).replace(/<[^>]+>/g, '')}</td>
+            <td>
+              <div class="table-actions">
+                ${RBAC.can('general', 'delete') || r.createdBy === session.userId ? 
+                  `<button class="btn-icon danger" onclick="deleteRemark('${r.id}')"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg></button>` 
+                  : '—'}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+      PaginationUI.render('remarksPagination', paged, p => { remPage = p; renderRemarks(); });
+    }
+
+    function exportRemarks() {
+      if (!RBAC.require('general', 'export')) return;
+      if (filteredRemarks.length === 0) { Toast.warning('No remarks to export.'); return; }
+      const data = filteredRemarks.map(r => ({
+        Date: DateHelper.format(r.date,'short'),
+        Employee: r.createdByName,
+        Category: r.category,
+        Remark: r.remark.replace(/<[^>]+>/g, '')
+      }));
+      Export.toExcel(data, `DailyRemarks_${DateHelper.today()}`);
+    }
+
+    /* ==================== FORM LOGIC ==================== */
+    // Helper for simple rich text (legacy formatText function in original)
+    function formatText(command) {
+      document.execCommand(command, false, null);
+      document.getElementById('frRemark').focus();
+    }
+
+    window.formatText = formatText; // Expose globally for inline onclick
+
+    function openRemarkForm() {
+      if (!RBAC.require('general', 'create')) return;
+      
+      const html = `
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-control" id="frDate" value="${DateHelper.today()}"></div>
+          <div class="form-group"><label class="form-label">Category</label>
+            <select class="form-select" id="frCategory">
+              <option>Sales</option><option>Support</option><option>Development</option><option>HR</option><option>General</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Remark <span class="required">*</span></label>
+          <div class="rich-text-editor" style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;">
+            <div class="rt-toolbar" style="background:var(--bg);padding:4px;border-bottom:1px solid var(--border);display:flex;gap:4px;">
+              <button type="button" class="btn-icon" onclick="window.formatText('bold')" title="Bold"><b>B</b></button>
+              <button type="button" class="btn-icon" onclick="window.formatText('italic')" title="Italic"><i>I</i></button>
+              <button type="button" class="btn-icon" onclick="window.formatText('underline')" title="Underline"><u>U</u></button>
+              <button type="button" class="btn-icon" onclick="window.formatText('insertUnorderedList')" title="Bullet List">•</button>
+            </div>
+            <div id="frRemark" contenteditable="true" style="min-height:120px;padding:var(--space-3);outline:none;background:#fff;"></div>
+          </div>
+        </div>
+      `;
+
+      Modal.open({
+        title: 'Add Daily Remark', size: 'md', confirmText: 'Save', content: html,
+        onConfirm: () => {
+          const date = document.getElementById('frDate').value;
+          const cat = document.getElementById('frCategory').value;
+          const remark = document.getElementById('frRemark').innerHTML.trim();
+
+          if (!date) { Toast.warning('Date is required.'); return false; }
+          if (!remark || remark === '<br>') { Toast.warning('Remark cannot be empty.'); return false; }
+
+          const session = Auth.getSession();
+          const created = DB.create('remarks', {
+            date, category: cat, remark,
+            createdBy: session.userId, createdByName: session.name
+          });
+          
+          ActivityLog.log({ module:'general', recordId:created.id, action:'create', note:`Remark added under ${cat}` });
+          Toast.success('Remark added!');
+          renderRemarks();
+        }
+      });
+    }
+
+    function deleteRemark(id) {
+      Modal.confirm({
+        title: 'Delete Remark',
+        message: 'Are you sure you want to delete this remark?',
+        onConfirm: () => {
+          DB.delete('remarks', id);
+          Toast.success('Remark deleted.');
+          renderRemarks();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

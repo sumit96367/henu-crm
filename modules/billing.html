@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Billing & Accounting - Invoices, payments, financial summary.">
+  <title>Billing & Accounting | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <!-- PDF Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- Charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="sidebar"></div>
+  <div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Billing & Accounting</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Billing</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-secondary btn-sm" id="btnExportInvoices">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+        <button class="btn btn-primary" id="btnCreateInvoice">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create Invoice
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-nav" id="billingTabs">
+      <button class="tab-btn active" data-tab="invoices">Invoices</button>
+      <button class="tab-btn" data-tab="payments">Payments Log</button>
+      <button class="tab-btn" data-tab="summary">Financial Summary</button>
+    </div>
+
+    <!-- Tab: Invoices -->
+    <div class="tab-content active" id="tab-invoices">
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-4 mb-6" id="billingStats"></div>
+
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="invSearch" placeholder="Search invoices...">
+            </div>
+            <select class="form-select" id="filterInvStatus" style="width:140px;">
+              <option value="all">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Paid">Paid</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <input type="month" class="form-control" id="filterInvMonth" style="width:160px;" title="Filter by issue month">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table" id="invoicesTable">
+            <thead>
+              <tr>
+                <th data-sort="seqId" style="width:110px;">Invoice #</th>
+                <th data-sort="customer">Customer</th>
+                <th data-sort="issueDate">Issue Date</th>
+                <th data-sort="dueDate">Due Date</th>
+                <th data-sort="amount">Amount</th>
+                <th data-sort="tax">Tax (GST)</th>
+                <th data-sort="total">Total</th>
+                <th data-sort="status">Status</th>
+                <th style="width:160px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="invoicesBody"></tbody>
+          </table>
+        </div>
+        <div id="invoicesPagination"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Payments Log -->
+    <div class="tab-content" id="tab-payments">
+      <!-- Summary cards -->
+      <div class="grid grid-cols-3 mb-6" id="paymentStats"></div>
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="paySearch" placeholder="Search payments...">
+            </div>
+            <select class="form-select" id="filterPayMethod" style="width:160px;">
+              <option value="all">All Methods</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Card">Card</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+            <input type="month" class="form-control" id="filterPayMonth" style="width:160px;" title="Filter by payment month">
+          </div>
+          <div class="table-toolbar-right">
+            <button class="btn btn-outline-secondary btn-sm" id="btnExportPayments">Export</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table" id="paymentsTable">
+            <thead>
+              <tr>
+                <th data-sort="paymentDate">Date</th>
+                <th data-sort="invoiceRef">Invoice Ref</th>
+                <th data-sort="customer">Customer</th>
+                <th data-sort="amountPaid">Amount Paid</th>
+                <th data-sort="method">Method</th>
+                <th>Reference #</th>
+                <th>Recorded By</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsBody"></tbody>
+          </table>
+        </div>
+        <div id="paymentsPagination"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Financial Summary -->
+    <div class="tab-content" id="tab-summary">
+      <div class="grid grid-cols-4 mb-6" id="financialStats"></div>
+      <div class="grid grid-cols-2 mb-6" style="gap:var(--space-6);">
+        <div class="card">
+          <div class="card-header"><h4>Monthly Revenue (Last 12 Months)</h4></div>
+          <div class="card-body"><canvas id="revenueChart" height="250"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h4>Invoice Status Distribution</h4></div>
+          <div class="card-body" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="invoiceStatusChart" height="250" style="max-width:300px;"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h4>Revenue by Payment Method</h4></div>
+        <div class="card-body"><canvas id="payMethodChart" height="120"></canvas></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+
+  <script>
+    /* ============================================================
+       BILLING MODULE — Full Logic
+       ============================================================ */
+    const INV_STATUS_BADGE = {
+      'Paid': 'badge-green', 'Pending': 'badge-orange',
+      'Overdue': 'badge-red', 'Cancelled': 'badge-gray'
+    };
+
+    let invPage = 1, payPage = 1;
+    const PER_PAGE = 10;
+    let filteredInvoices = [];
+    let invSortField = 'issueDate', invSortDir = 'desc';
+    let charts = {};
+
+    /* ============================================================
+       INIT
+       ============================================================ */
+    document.addEventListener('DOMContentLoaded', () => {
+      Tabs.init('billingTabs', onTabChange);
+
+      document.getElementById('invSearch').addEventListener('input', debounce(() => { invPage = 1; renderInvoices(); }, 300));
+      document.getElementById('filterInvStatus').addEventListener('change', () => { invPage = 1; renderInvoices(); });
+      document.getElementById('filterInvMonth').addEventListener('change', () => { invPage = 1; renderInvoices(); });
+
+      document.getElementById('paySearch').addEventListener('input', debounce(() => { payPage = 1; renderPayments(); }, 300));
+      document.getElementById('filterPayMethod').addEventListener('change', () => { payPage = 1; renderPayments(); });
+      document.getElementById('filterPayMonth').addEventListener('change', () => { payPage = 1; renderPayments(); });
+
+      document.getElementById('btnCreateInvoice').addEventListener('click', () => openInvoiceForm());
+      document.getElementById('btnExportInvoices').addEventListener('click', exportInvoices);
+      document.getElementById('btnExportPayments').addEventListener('click', exportPayments);
+
+      RBAC.hideIfCannot('billing', 'create', '#btnCreateInvoice');
+      RBAC.hideIfCannot('billing', 'export', '#btnExportInvoices');
+      RBAC.hideIfCannot('billing', 'export', '#btnExportPayments');
+
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+
+      // Auto-mark overdue invoices on load
+      autoMarkOverdue();
+
+      renderStats();
+      renderInvoices();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create') openInvoiceForm();
+      else if (hash === 'payments') document.querySelector('.tab-btn[data-tab="payments"]')?.click();
+      else if (hash === 'summary') document.querySelector('.tab-btn[data-tab="summary"]')?.click();
+    }
+
+    function onTabChange(tab) {
+      if (tab === 'payments') renderPayments();
+      else if (tab === 'summary') renderFinancialSummary();
+      else if (tab === 'invoices') { renderStats(); renderInvoices(); }
+    }
+
+    /* ============================================================
+       AUTO-MARK OVERDUE
+       ============================================================ */
+    function autoMarkOverdue() {
+      const invoices = DB.get('invoices');
+      const today = DateHelper.today();
+      let changed = false;
+      invoices.forEach(inv => {
+        if (inv.status === 'Pending' && inv.dueDate && inv.dueDate < today) {
+          DB.update('invoices', inv.id, { status: 'Overdue' });
+          changed = true;
+        }
+      });
+    }
+
+    /* ============================================================
+       STAT CARDS
+       ============================================================ */
+    function renderStats() {
+      const invoices = DB.get('invoices');
+      const curMonth = DateHelper.currentMonth();
+
+      const totalRevenue = invoices.filter(i => i.status === 'Paid').reduce((s, i) => s + (i.total || 0), 0);
+      const monthRevenue = invoices.filter(i => i.status === 'Paid' && (i.issueDate || '').startsWith(curMonth)).reduce((s, i) => s + (i.total || 0), 0);
+      const outstanding  = invoices.filter(i => i.status === 'Pending').reduce((s, i) => s + (i.total || 0), 0);
+      const overdue      = invoices.filter(i => i.status === 'Overdue').reduce((s, i) => s + (i.total || 0), 0);
+
+      document.getElementById('billingStats').innerHTML = [
+        { label: 'Total Revenue', value: Currency.format(totalRevenue), bg: '#D1FAE5', color: '#059669', icon: '₹' },
+        { label: 'This Month Revenue', value: Currency.format(monthRevenue), bg: '#DBEAFE', color: '#2563EB', icon: '📅' },
+        { label: 'Outstanding', value: Currency.format(outstanding), bg: '#FEF3C7', color: '#D97706', icon: '⏳' },
+        { label: 'Overdue Amount', value: Currency.format(overdue), bg: '#FEE2E2', color: '#DC2626', icon: '⚠️' }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg};color:${s.color};font-size:20px;">${s.icon}</div>
+          <div class="stat-content">
+            <div class="stat-label">${s.label}</div>
+            <div class="stat-value" style="font-size:1.1rem;">${s.value}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* ============================================================
+       INVOICES TABLE
+       ============================================================ */
+    function renderInvoices() {
+      const search  = document.getElementById('invSearch').value.trim().toLowerCase();
+      const status  = document.getElementById('filterInvStatus').value;
+      const month   = document.getElementById('filterInvMonth').value;
+
+      let invoices = DB.get('invoices');
+
+      if (search)  invoices = invoices.filter(i =>
+        [i.seqId, i.customer, i.email, i.phone].some(f => f && String(f).toLowerCase().includes(search)));
+      if (status !== 'all') invoices = invoices.filter(i => i.status === status);
+      if (month)   invoices = invoices.filter(i => (i.issueDate || '').startsWith(month));
+
+      // Sort
+      invoices = DB.sort(invoices, invSortField, invSortDir);
+      filteredInvoices = invoices;
+
+      const paged = DB.paginate('invoices', invPage, PER_PAGE, invoices);
+
+      const tbody = document.getElementById('invoicesBody');
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="table-empty"><div class="empty-title">No invoices found</div><div class="empty-desc">Create your first invoice using the button above.</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(inv => {
+          const isOverdue = inv.status === 'Overdue';
+          return `
+          <tr class="clickable" onclick="viewInvoice('${inv.id}')">
+            <td class="font-medium text-primary">${escapeHtml(inv.seqId || '—')}</td>
+            <td>${escapeHtml(inv.customer || '—')}</td>
+            <td class="text-sm">${DateHelper.format(inv.issueDate, 'short')}</td>
+            <td class="text-sm ${isOverdue ? 'text-danger font-medium' : ''}">${DateHelper.format(inv.dueDate, 'short')}</td>
+            <td class="text-sm">${Currency.format(inv.amount || 0)}</td>
+            <td class="text-sm">${Currency.format(inv.tax || 0)}</td>
+            <td class="font-medium">${Currency.format(inv.total || 0)}</td>
+            <td><span class="badge ${INV_STATUS_BADGE[inv.status] || 'badge-gray'}">${escapeHtml(inv.status)}</span></td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon" title="View" onclick="viewInvoice('${inv.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button class="btn-icon" title="Edit" onclick="openInvoiceForm('${inv.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+                <button class="btn-icon" title="Download PDF" onclick="downloadInvoicePDF('${inv.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                </button>
+                ${inv.status !== 'Paid' && inv.status !== 'Cancelled' ? `
+                <button class="btn btn-outline-success btn-xs" onclick="markPaid('${inv.id}')">Mark Paid</button>
+                ` : ''}
+                <button class="btn-icon danger inv-delete-btn" title="Delete" onclick="deleteInvoice('${inv.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      PaginationUI.render('invoicesPagination', paged, p => { invPage = p; renderInvoices(); });
+      initInvoiceSort();
+
+      // RBAC
+      if (!RBAC.can('billing', 'edit')) document.querySelectorAll('.inv-edit-btn').forEach(e => e.style.display = 'none');
+      if (!RBAC.can('billing', 'delete')) document.querySelectorAll('.inv-delete-btn').forEach(e => e.style.display = 'none');
+    }
+
+    function initInvoiceSort() {
+      const table = document.getElementById('invoicesTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        const newTh = th.cloneNode(true);
+        th.parentNode.replaceChild(newTh, th);
+        newTh.style.cursor = 'pointer';
+        newTh.classList.toggle('sorted', invSortField === newTh.dataset.sort);
+        if (invSortField === newTh.dataset.sort) newTh.classList.add(`sort-${invSortDir}`);
+        newTh.addEventListener('click', () => {
+          const f = newTh.dataset.sort;
+          invSortDir = (invSortField === f && invSortDir === 'asc') ? 'desc' : 'asc';
+          invSortField = f;
+          invPage = 1;
+          renderInvoices();
+        });
+      });
+    }
+
+    /* ============================================================
+       VIEW INVOICE DETAIL
+       ============================================================ */
+    function viewInvoice(id) {
+      const inv = DB.find('invoices', id);
+      if (!inv) return;
+      const items = inv.items || [];
+      const itemsHTML = items.length > 0 ? `
+        <table class="data-table" style="margin-top:var(--space-3);">
+          <thead><tr><th>Product</th><th>Desc</th><th>Qty</th><th>Unit Price</th><th>Disc%</th><th>Tax%</th><th>Total</th></tr></thead>
+          <tbody>
+            ${items.map(it => {
+              const base = (it.qty||0)*(it.unitPrice||0);
+              const disc = base*((it.discount||0)/100);
+              const afterDisc = base-disc;
+              const taxAmt = afterDisc*((it.tax||0)/100);
+              return `<tr>
+                <td>${escapeHtml(it.product||'')}</td>
+                <td class="text-sm">${escapeHtml(it.description||'—')}</td>
+                <td>${it.qty||0}</td>
+                <td>${Currency.format(it.unitPrice||0)}</td>
+                <td>${it.discount||0}%</td>
+                <td>${it.tax||0}%</td>
+                <td class="font-medium">${Currency.format(afterDisc+taxAmt)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      ` : `<p class="text-muted">No line items.</p>`;
+
+      Modal.open({
+        title: `Invoice — ${escapeHtml(inv.seqId || '')}`,
+        size: 'lg',
+        showFooter: false,
+        content: `
+          <div class="grid grid-cols-2" style="gap:var(--space-4);margin-bottom:var(--space-4);">
+            <div><label class="form-label text-muted">Customer</label><div class="font-medium">${escapeHtml(inv.customer||'—')}</div></div>
+            <div><label class="form-label text-muted">Status</label><div><span class="badge ${INV_STATUS_BADGE[inv.status]||'badge-gray'}">${escapeHtml(inv.status)}</span></div></div>
+            <div><label class="form-label text-muted">Issue Date</label><div>${DateHelper.format(inv.issueDate,'short')}</div></div>
+            <div><label class="form-label text-muted">Due Date</label><div class="${inv.status==='Overdue'?'text-danger font-medium':''}">${DateHelper.format(inv.dueDate,'short')}</div></div>
+            <div><label class="form-label text-muted">Phone</label><div>${escapeHtml(inv.phone||'—')}</div></div>
+            <div><label class="form-label text-muted">Email</label><div>${escapeHtml(inv.email||'—')}</div></div>
+          </div>
+          <h5 style="margin-bottom:var(--space-2);">Line Items</h5>
+          ${itemsHTML}
+          <div style="margin-top:var(--space-4);text-align:right;border-top:1px solid var(--border);padding-top:var(--space-3);">
+            <div class="text-sm text-muted">Subtotal: ${Currency.format(inv.amount||0)}</div>
+            <div class="text-sm text-muted">Tax (GST): ${Currency.format(inv.tax||0)}</div>
+            <div class="font-semibold" style="font-size:1.1rem;color:var(--brand);">Total: ${Currency.format(inv.total||0)}</div>
+          </div>
+          ${inv.status==='Paid'?`<div style="margin-top:var(--space-3);" class="text-success text-sm">✅ Paid via ${escapeHtml(inv.paymentMethod||'—')} on ${DateHelper.format(inv.paidOn,'short')}</div>`:''}
+          ${inv.notes?`<div style="margin-top:var(--space-3);"><label class="form-label text-muted">Notes</label><div class="text-sm">${escapeHtml(inv.notes)}</div></div>`:''}
+          <div style="margin-top:var(--space-4);display:flex;gap:var(--space-2);justify-content:flex-end;">
+            <button class="btn btn-outline-secondary btn-sm" onclick="Modal.close();openInvoiceForm('${inv.id}')">Edit</button>
+            <button class="btn btn-primary btn-sm" onclick="downloadInvoicePDF('${inv.id}')">Download PDF</button>
+            ${inv.status!=='Paid'&&inv.status!=='Cancelled'?`<button class="btn btn-outline-success btn-sm" onclick="Modal.close();markPaid('${inv.id}')">Mark as Paid</button>`:''}
+          </div>
+        `
+      });
+    }
+
+    /* ============================================================
+       INVOICE FORM (Create / Edit)
+       ============================================================ */
+    function openInvoiceForm(id = null) {
+      if (!RBAC.require('billing', id ? 'edit' : 'create')) return;
+      const inv = id ? DB.find('invoices', id) : null;
+      const title = inv ? 'Edit Invoice' : 'Create Invoice';
+
+      const items = inv?.items || [{ product: '', description: '', qty: 1, unitPrice: 0, discount: 0, tax: 18 }];
+      const totals = recalculateTotals(items);
+
+      const itemRowsHTML = items.map((it, i) => buildItemRow(it, i)).join('');
+
+      const html = `
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Customer Name <span class="required">*</span></label>
+            <input type="text" class="form-control" id="invCust" value="${escapeHtml(inv?.customer||'')}" placeholder="Customer name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-select" id="invStatus">
+              ${['Pending','Paid','Overdue','Cancelled'].map(s=>`<option value="${s}" ${inv?.status===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" id="invEmail" value="${escapeHtml(inv?.email||'')}" placeholder="customer@email.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="tel" class="form-control" id="invPhone" value="${escapeHtml(inv?.phone||'')}" placeholder="10-digit number">
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Issue Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="invIssueDate" value="${inv?.issueDate?DateHelper.format(inv.issueDate,'input'):DateHelper.today()}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Due Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="invDueDate" value="${inv?.dueDate?DateHelper.format(inv.dueDate,'input'):DateHelper.daysFromNow(15)}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sale Order Reference</label>
+          <input type="text" class="form-control" id="invSORef" value="${escapeHtml(inv?.saleOrderRef||'')}" placeholder="SO-001 (optional)">
+        </div>
+
+        <h5 style="margin:var(--space-4) 0 var(--space-2);">Line Items</h5>
+        <div id="invItemsContainer">
+          <table class="data-table" id="invItemsTable">
+            <thead><tr><th>Product</th><th>Description</th><th>Qty</th><th>Unit Price (₹)</th><th>Disc%</th><th>Tax%</th><th>Total</th><th></th></tr></thead>
+            <tbody id="invItemsBody">${itemRowsHTML}</tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="margin-top:var(--space-2);" onclick="addInvItemRow()">+ Add Item</button>
+
+        <div style="margin-top:var(--space-4);padding:var(--space-4);background:var(--bg-secondary);border-radius:var(--radius-md);text-align:right;">
+          <div class="text-sm text-muted">Subtotal (after discount): <strong id="invSubtotalDisp">₹0.00</strong></div>
+          <div class="text-sm text-muted">Total Discount: <strong id="invDiscDisp">₹0.00</strong></div>
+          <div class="text-sm text-muted">Tax (GST): <strong id="invTaxDisp">₹0.00</strong></div>
+          <div style="font-size:1.2rem;font-weight:700;color:var(--brand);margin-top:var(--space-2);">Grand Total: <span id="invGrandDisp">₹0.00</span></div>
+        </div>
+
+        <div class="form-group" style="margin-top:var(--space-4);">
+          <label class="form-label">Notes</label>
+          <textarea class="form-control" id="invNotes" rows="2" placeholder="Optional notes...">${escapeHtml(inv?.notes||'')}</textarea>
+        </div>
+      `;
+
+      Drawer.open(title, html, {
+        footer: `<button class="btn btn-secondary" onclick="Drawer.close()">Cancel</button><button class="btn btn-primary" id="saveInvBtn">Save Invoice</button>`
+      });
+
+      setTimeout(() => {
+        invItemRowIndex = items.length;
+        updateInvTotals();
+        document.getElementById('saveInvBtn')?.addEventListener('click', () => saveInvoice(id));
+      }, 100);
+    }
+
+    let invItemRowIndex = 1;
+
+    function buildItemRow(item = {}, index = 0) {
+      const base = (item.qty||0)*(item.unitPrice||0);
+      const disc = base*((item.discount||0)/100);
+      const afterDisc = base - disc;
+      const tax = afterDisc*((item.tax||0)/100);
+      const total = afterDisc + tax;
+      return `
+        <tr id="invRow_${index}">
+          <td><input type="text" class="form-control" style="width:100%;min-width:100px;" value="${escapeHtml(item.product||'')}" placeholder="Product" onchange="updateInvTotals()"></td>
+          <td><input type="text" class="form-control" style="width:100%;min-width:100px;" value="${escapeHtml(item.description||'')}" placeholder="Description" onchange="updateInvTotals()"></td>
+          <td><input type="number" class="form-control" style="width:60px;" value="${item.qty||1}" min="0" oninput="updateInvTotals()"></td>
+          <td><input type="number" class="form-control" style="width:90px;" value="${item.unitPrice||0}" min="0" step="0.01" oninput="updateInvTotals()"></td>
+          <td><input type="number" class="form-control" style="width:60px;" value="${item.discount||0}" min="0" max="100" oninput="updateInvTotals()"></td>
+          <td><input type="number" class="form-control" style="width:60px;" value="${item.tax||18}" min="0" max="100" oninput="updateInvTotals()"></td>
+          <td class="font-medium row-total" style="white-space:nowrap;">${Currency.format(total)}</td>
+          <td><button type="button" class="btn-icon danger" onclick="removeInvRow(${index})" title="Remove">×</button></td>
+        </tr>
+      `;
+    }
+
+    function addInvItemRow() {
+      const tbody = document.getElementById('invItemsBody');
+      if (!tbody) return;
+      const row = document.createElement('tr');
+      row.id = `invRow_${invItemRowIndex}`;
+      const idx = invItemRowIndex;
+      row.innerHTML = buildItemRow({}, idx).replace(`<tr id="invRow_${idx}">`, '').replace('</tr>', '');
+      tbody.appendChild(row);
+      invItemRowIndex++;
+    }
+
+    function removeInvRow(index) {
+      const row = document.getElementById(`invRow_${index}`);
+      if (row) { row.remove(); updateInvTotals(); }
+    }
+
+    function getInvItems() {
+      const rows = document.querySelectorAll('#invItemsBody tr');
+      return Array.from(rows).map(row => {
+        const inputs = row.querySelectorAll('input');
+        return {
+          product:     inputs[0]?.value.trim() || '',
+          description: inputs[1]?.value.trim() || '',
+          qty:         parseFloat(inputs[2]?.value) || 0,
+          unitPrice:   parseFloat(inputs[3]?.value) || 0,
+          discount:    parseFloat(inputs[4]?.value) || 0,
+          tax:         parseFloat(inputs[5]?.value) || 18
+        };
+      });
+    }
+
+    function updateInvTotals() {
+      const items = getInvItems();
+
+      // Update per-row totals
+      const rows = document.querySelectorAll('#invItemsBody tr');
+      rows.forEach((row, i) => {
+        const it = items[i];
+        if (!it) return;
+        const base = it.qty * it.unitPrice;
+        const disc = base * (it.discount / 100);
+        const afterDisc = base - disc;
+        const taxAmt = afterDisc * (it.tax / 100);
+        const totalCell = row.querySelector('.row-total');
+        if (totalCell) totalCell.textContent = Currency.format(afterDisc + taxAmt);
+      });
+
+      const t = recalculateTotals(items);
+      const sub = document.getElementById('invSubtotalDisp');
+      const disc = document.getElementById('invDiscDisp');
+      const tax  = document.getElementById('invTaxDisp');
+      const grand = document.getElementById('invGrandDisp');
+      if (sub)   sub.textContent   = Currency.format(t.subtotal);
+      if (disc)  disc.textContent  = Currency.format(t.discountAmount);
+      if (tax)   tax.textContent   = Currency.format(t.taxAmount);
+      if (grand) grand.textContent = Currency.format(t.grandTotal);
+    }
+
+    function saveInvoice(id) {
+      const customer = document.getElementById('invCust')?.value.trim();
+      const issueDate = document.getElementById('invIssueDate')?.value;
+      const dueDate   = document.getElementById('invDueDate')?.value;
+
+      if (!customer) { Toast.warning('Customer name is required.'); document.getElementById('invCust')?.focus(); return; }
+      if (!issueDate) { Toast.warning('Issue date is required.'); return; }
+      if (!dueDate)   { Toast.warning('Due date is required.'); return; }
+
+      const items = getInvItems().filter(it => it.product || it.qty > 0);
+      if (items.length === 0) { Toast.warning('Add at least one line item.'); return; }
+
+      const t = recalculateTotals(items);
+      const session = Auth.getSession();
+
+      const data = {
+        customer,
+        email:       document.getElementById('invEmail')?.value.trim() || '',
+        phone:       document.getElementById('invPhone')?.value.trim() || '',
+        issueDate,
+        dueDate,
+        status:      document.getElementById('invStatus')?.value || 'Pending',
+        saleOrderRef: document.getElementById('invSORef')?.value.trim() || '',
+        items,
+        amount:      t.subtotalBeforeDisc,
+        discountAmount: t.discountAmount,
+        tax:         t.taxAmount,
+        total:       t.grandTotal,
+        subtotal:    t.subtotal,
+        taxAmount:   t.taxAmount,
+        grandTotal:  t.grandTotal,
+        notes:       document.getElementById('invNotes')?.value.trim() || '',
+        createdBy:   session?.userId || ''
+      };
+
+      if (id) {
+        const old = DB.find('invoices', id);
+        DB.update('invoices', id, data);
+        ActivityLog.logChanges('billing', old, old, data);
+        Toast.success('Invoice updated successfully!');
+      } else {
+        data.seqId = generateSequentialId('INV', 'invoices');
+        data.paymentMethod = '';
+        const created = DB.create('invoices', data);
+        ActivityLog.log({ module: 'billing', recordId: created.id, recordSeqId: created.seqId, action: 'create', note: `Invoice created for ${customer}` });
+        Toast.success('Invoice created successfully!');
+      }
+
+      Drawer.close();
+      renderStats();
+      renderInvoices();
+    }
+
+    /* ============================================================
+       MARK PAID
+       ============================================================ */
+    function markPaid(id) {
+      if (!RBAC.require('billing', 'edit')) return;
+      const inv = DB.find('invoices', id);
+      if (!inv) return;
+
+      Modal.open({
+        title: `Record Payment — ${escapeHtml(inv.seqId)}`,
+        size: 'sm',
+        confirmText: 'Confirm Payment',
+        content: `
+          <div class="form-group">
+            <label class="form-label">Invoice</label>
+            <div class="font-medium">${escapeHtml(inv.seqId)} — ${escapeHtml(inv.customer)}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount</label>
+            <div class="font-semibold text-success" style="font-size:1.1rem;">${Currency.format(inv.total)}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method <span class="required">*</span></label>
+            <select class="form-select" id="mpMethod">
+              <option>Bank Transfer</option><option>Cash</option><option>UPI</option><option>Card</option><option>Cheque</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="mpDate" value="${DateHelper.today()}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reference Number</label>
+            <input type="text" class="form-control" id="mpRef" placeholder="Transaction ID / Cheque No.">
+          </div>
+        `,
+        onConfirm: () => {
+          const method    = document.getElementById('mpMethod').value;
+          const payDate   = document.getElementById('mpDate').value;
+          const reference = document.getElementById('mpRef')?.value.trim() || '';
+
+          if (!payDate) { Toast.warning('Payment date is required.'); return; }
+
+          const session = Auth.getSession();
+          DB.update('invoices', id, { status: 'Paid', paymentMethod: method, paidOn: payDate });
+          DB.create('payments', {
+            invoiceRef:  inv.seqId,
+            invoiceId:   inv.id,
+            customer:    inv.customer,
+            amountPaid:  inv.total,
+            paymentDate: payDate,
+            method,
+            reference,
+            recordedBy:  session?.name || ''
+          });
+
+          ActivityLog.log({
+            module: 'billing', recordId: inv.id, recordSeqId: inv.seqId,
+            action: 'status_changed', field: 'status',
+            oldValue: inv.status, newValue: 'Paid',
+            note: `Payment received via ${method}`
+          });
+
+          Toast.success('Payment recorded successfully!');
+          renderStats();
+          renderInvoices();
+        }
+      });
+    }
+
+    /* ============================================================
+       DELETE INVOICE
+       ============================================================ */
+    function deleteInvoice(id) {
+      if (!RBAC.require('billing', 'delete')) return;
+      const inv = DB.find('invoices', id);
+      if (!inv) return;
+      Modal.confirm({
+        title: 'Delete Invoice',
+        message: `Delete invoice ${escapeHtml(inv.seqId)} for ${escapeHtml(inv.customer)}? This cannot be undone.`,
+        onConfirm: () => {
+          DB.delete('invoices', id);
+          Toast.success('Invoice deleted.');
+          renderStats();
+          renderInvoices();
+        }
+      });
+    }
+
+    /* ============================================================
+       DOWNLOAD INVOICE PDF
+       ============================================================ */
+    function downloadInvoicePDF(id) {
+      const inv = DB.find('invoices', id);
+      if (!inv) return;
+      // Add required fields for PDFHelper
+      inv.quotationDate = inv.issueDate;
+      PDFHelper.generateDocument(inv, 'TAX INVOICE');
+    }
+
+    /* ============================================================
+       EXPORT
+       ============================================================ */
+    function exportInvoices() {
+      if (!RBAC.require('billing', 'export')) return;
+      if (filteredInvoices.length === 0) { Toast.warning('No invoices to export.'); return; }
+      const data = filteredInvoices.map(i => ({
+        'Invoice #': i.seqId, 'Customer': i.customer, 'Email': i.email||'',
+        'Issue Date': DateHelper.format(i.issueDate,'short'),
+        'Due Date': DateHelper.format(i.dueDate,'short'),
+        'Amount': i.amount||0, 'Tax': i.tax||0, 'Total': i.total||0,
+        'Status': i.status, 'Payment Method': i.paymentMethod||'',
+        'Notes': i.notes||''
+      }));
+      Export.toExcel(data, `Invoices_Export_${DateHelper.today()}`);
+      Toast.success(`${data.length} invoice(s) exported!`);
+    }
+
+    let filteredPayments = [];
+
+    function exportPayments() {
+      if (!RBAC.require('billing', 'export')) return;
+      const payments = DB.get('payments');
+      if (payments.length === 0) { Toast.warning('No payments to export.'); return; }
+      const data = payments.map(p => ({
+        'Date': DateHelper.format(p.paymentDate,'short'),
+        'Invoice Ref': p.invoiceRef, 'Customer': p.customer,
+        'Amount Paid': p.amountPaid, 'Method': p.method,
+        'Reference': p.reference||'', 'Recorded By': p.recordedBy||''
+      }));
+      Export.toExcel(data, `Payments_Export_${DateHelper.today()}`);
+      Toast.success(`${data.length} payment(s) exported!`);
+    }
+
+    /* ============================================================
+       PAYMENTS TABLE
+       ============================================================ */
+    function renderPayments() {
+      const search = document.getElementById('paySearch').value.trim().toLowerCase();
+      const method = document.getElementById('filterPayMethod').value;
+      const month  = document.getElementById('filterPayMonth').value;
+
+      let payments = DB.get('payments');
+      if (search)  payments = payments.filter(p =>
+        [p.invoiceRef, p.customer, p.reference].some(f => f && String(f).toLowerCase().includes(search)));
+      if (method !== 'all') payments = payments.filter(p => p.method === method);
+      if (month)   payments = payments.filter(p => (p.paymentDate||'').startsWith(month));
+
+      payments = DB.sort(payments, 'paymentDate', 'desc');
+      filteredPayments = payments;
+
+      // Summary
+      const totalPaid = payments.reduce((s, p) => s + (p.amountPaid || 0), 0);
+      const curMonthPaid = payments
+        .filter(p => (p.paymentDate||'').startsWith(DateHelper.currentMonth()))
+        .reduce((s, p) => s + (p.amountPaid || 0), 0);
+      document.getElementById('paymentStats').innerHTML = [
+        { label: 'Total Collected', value: Currency.format(totalPaid), bg: '#D1FAE5', color: '#059669' },
+        { label: 'This Month', value: Currency.format(curMonthPaid), bg: '#DBEAFE', color: '#2563EB' },
+        { label: 'Total Transactions', value: payments.length, bg: '#EDE9FE', color: '#7C3AED' }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg};color:${s.color};font-size:18px;">₹</div>
+          <div class="stat-content"><div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div></div>
+        </div>
+      `).join('');
+
+      const paged = DB.paginate('payments', payPage, PER_PAGE, payments);
+      const tbody = document.getElementById('paymentsBody');
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No payments found</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(p => `
+          <tr>
+            <td class="text-sm">${DateHelper.format(p.paymentDate,'short')}</td>
+            <td class="font-medium text-primary">${escapeHtml(p.invoiceRef||'—')}</td>
+            <td>${escapeHtml(p.customer||'—')}</td>
+            <td class="font-medium text-success">${Currency.format(p.amountPaid||0)}</td>
+            <td class="text-sm"><span class="badge badge-gray">${escapeHtml(p.method||'—')}</span></td>
+            <td class="text-sm text-muted">${escapeHtml(p.reference||'—')}</td>
+            <td class="text-sm text-muted">${escapeHtml(p.recordedBy||'—')}</td>
+          </tr>
+        `).join('');
+      }
+      PaginationUI.render('paymentsPagination', paged, p => { payPage = p; renderPayments(); });
+    }
+
+    /* ============================================================
+       FINANCIAL SUMMARY TAB
+       ============================================================ */
+    function renderFinancialSummary() {
+      const invoices = DB.get('invoices');
+      const payments = DB.get('payments');
+
+      const totalRev  = invoices.filter(i => i.status === 'Paid').reduce((s,i)=>s+(i.total||0),0);
+      const monthRev  = invoices.filter(i => i.status === 'Paid' && (i.issueDate||'').startsWith(DateHelper.currentMonth())).reduce((s,i)=>s+(i.total||0),0);
+      const pending   = invoices.filter(i => i.status === 'Pending').reduce((s,i)=>s+(i.total||0),0);
+      const overdue   = invoices.filter(i => i.status === 'Overdue').reduce((s,i)=>s+(i.total||0),0);
+
+      document.getElementById('financialStats').innerHTML = [
+        { label: 'Total Revenue', value: Currency.format(totalRev), bg: '#D1FAE5', color: '#059669' },
+        { label: 'Monthly Revenue', value: Currency.format(monthRev), bg: '#DBEAFE', color: '#2563EB' },
+        { label: 'Outstanding', value: Currency.format(pending), bg: '#FEF3C7', color: '#D97706' },
+        { label: 'Overdue', value: Currency.format(overdue), bg: '#FEE2E2', color: '#DC2626' }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg};color:${s.color};font-size:18px;">₹</div>
+          <div class="stat-content"><div class="stat-label">${s.label}</div><div class="stat-value" style="font-size:1rem;">${s.value}</div></div>
+        </div>
+      `).join('');
+
+      // Revenue chart (last 12 months)
+      const months = DateHelper.lastNMonths(12);
+      const revenueData = months.map(m =>
+        invoices.filter(i => i.status === 'Paid' && (i.issueDate||'').startsWith(m)).reduce((s,i)=>s+(i.total||0),0)
+      );
+
+      destroyChart('revenueChart');
+      const ctx1 = document.getElementById('revenueChart')?.getContext('2d');
+      if (ctx1) {
+        charts.revenueChart = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: months.map(m => DateHelper.monthLabel(m)),
+            datasets: [{ label: 'Revenue (₹)', data: revenueData, backgroundColor: 'rgba(67,97,238,0.7)', borderRadius: 4 }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { ticks: { callback: v => '₹' + Currency.formatNumber(v) } } }
+          }
+        });
+      }
+
+      // Invoice status doughnut
+      const statuses = ['Paid','Pending','Overdue','Cancelled'];
+      const statusCounts = statuses.map(s => invoices.filter(i => i.status === s).length);
+      destroyChart('invoiceStatusChart');
+      const ctx2 = document.getElementById('invoiceStatusChart')?.getContext('2d');
+      if (ctx2) {
+        charts.invoiceStatusChart = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: statuses,
+            datasets: [{ data: statusCounts, backgroundColor: ['#10B981','#F59E0B','#EF4444','#9CA3AF'] }]
+          },
+          options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+
+      // Revenue by payment method
+      const methods = ['Bank Transfer','Cash','UPI','Card','Cheque'];
+      const methodTotals = methods.map(m =>
+        payments.filter(p => p.method === m).reduce((s,p) => s + (p.amountPaid||0), 0)
+      );
+      destroyChart('payMethodChart');
+      const ctx3 = document.getElementById('payMethodChart')?.getContext('2d');
+      if (ctx3) {
+        charts.payMethodChart = new Chart(ctx3, {
+          type: 'bar',
+          data: {
+            labels: methods,
+            datasets: [{ label: 'Amount Received (₹)', data: methodTotals,
+              backgroundColor: ['#6366F1','#10B981','#F59E0B','#3B82F6','#8B5CF6'], borderRadius: 4 }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { callback: v => '₹' + Currency.formatNumber(v) } } }
+          }
+        });
+      }
+    }
+
+    function destroyChart(id) {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Sales - View all sales, proposals, and track targets.">
+  <title>Sales | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Sales Overview</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Sales</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-secondary btn-sm" id="btnExportSales">Export Report</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4 mb-6" id="salesStats"></div>
+
+    <div class="card mb-6">
+      <div class="card-header"><h4>Sales Target vs Achievement</h4></div>
+      <div class="card-body">
+        <div class="flex items-center gap-4 mb-4">
+          <div style="flex:1;">
+            <div class="flex justify-between text-sm mb-1"><span class="font-medium">Monthly Target Achievement</span><span id="targetPct" class="font-bold text-primary">0%</span></div>
+            <div class="progress" style="height:12px;"><div class="progress-bar" id="targetBar" style="width: 0%;"></div></div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-muted">Target</div>
+            <div class="font-bold" id="targetAmount">₹0</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-muted">Achieved</div>
+            <div class="font-bold text-green-600" id="achievedAmount">₹0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body p-0">
+        <div class="table-toolbar p-4 border-b">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="salesSearch" placeholder="Search sales by Customer...">
+            </div>
+            <input type="month" class="form-control" id="filterMonth" title="Filter by Month">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <!-- Note: This table combines Invoices that are paid/partially paid and Sale Orders that are completed -->
+          <table class="data-table" id="salesTable">
+            <thead>
+              <tr>
+                <th data-sort="seqId">Reference #</th>
+                <th data-sort="type">Type</th>
+                <th data-sort="customerName">Customer Name</th>
+                <th data-sort="date">Date</th>
+                <th data-sort="amount">Amount</th>
+                <th data-sort="status">Status</th>
+                <th style="width:80px;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="salesBody"></tbody>
+          </table>
+        </div>
+        <div id="salesPagination" style="padding:var(--space-3);"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    let salesPage = 1;
+    const PER_PAGE = 10;
+    let sortField = 'date', sortDir = 'desc';
+    let aggregatedSales = [];
+    let filteredSales = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('salesSearch').addEventListener('input', debounce(() => { salesPage = 1; renderSales(); }, 300));
+      
+      const filterMonth = document.getElementById('filterMonth');
+      const now = new Date();
+      filterMonth.value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+      filterMonth.addEventListener('change', () => { salesPage = 1; loadAggregatedData(); renderSales(); });
+      
+      document.getElementById('btnExportSales').addEventListener('click', exportSales);
+
+      RBAC.hideIfCannot('sales', 'export', '#btnExportSales');
+
+      initSort();
+      loadAggregatedData();
+      renderSales();
+    });
+
+    function loadAggregatedData() {
+      // Aggregate data from Invoices and Sale Orders
+      const invoices = DB.get('invoices').map(i => ({
+        id: i.id, seqId: i.seqId, type: 'Invoice',
+        customerName: i.customerName,
+        date: i.invoiceDate,
+        amount: i.grandTotal, status: i.status
+      }));
+
+      const orders = DB.get('sale_orders').map(o => ({
+        id: o.id, seqId: o.seqId, type: 'Sale Order',
+        customerName: o.customerName,
+        date: o.orderDate,
+        amount: o.grandTotal, status: o.status
+      }));
+
+      aggregatedSales = [...invoices, ...orders];
+      renderStats();
+    }
+
+    function renderStats() {
+      const month = document.getElementById('filterMonth').value;
+      const filtered = month ? aggregatedSales.filter(s => (s.date || '').startsWith(month)) : aggregatedSales;
+
+      const invoices = filtered.filter(s => s.type === 'Invoice');
+      const orders = filtered.filter(s => s.type === 'Sale Order');
+
+      const invTotal = invoices.reduce((sum, i) => sum + (i.amount || 0), 0);
+      const ordTotal = orders.reduce((sum, o) => sum + (o.amount || 0), 0);
+      const collected = invoices.filter(i => i.status === 'Paid' || i.status === 'Partial').reduce((sum, i) => sum + (i.amount || 0), 0);
+      
+      document.getElementById('salesStats').innerHTML = [
+        { label: 'Total Invoiced', value: Currency.format(invTotal), bg: '#DBEAFE', color: '#1D4ED8', icon: '📄' },
+        { label: 'Total Orders', value: Currency.format(ordTotal), bg: '#FEF3C7', color: '#B45309', icon: '🛒' },
+        { label: 'Amount Collected', value: Currency.format(collected), bg: '#D1FAE5', color: '#047857', icon: '💵' },
+        { label: 'Invoices Count', value: invoices.length, bg: '#F3E8FF', color: '#6B21A8', icon: '📊' }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg};color:${s.color};font-size:20px;">${s.icon}</div>
+          <div class="stat-content">
+            <div class="stat-label">${s.label}</div>
+            <div class="stat-value" style="font-size:1.25rem;">${s.value}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // Target calculation (Dummy target for demo: 500,000 per month)
+      const TARGET = 500000;
+      const pct = Math.min(Math.round((invTotal / TARGET) * 100), 100);
+      document.getElementById('targetAmount').textContent = Currency.format(TARGET);
+      document.getElementById('achievedAmount').textContent = Currency.format(invTotal);
+      document.getElementById('targetPct').textContent = `${pct}%`;
+      const bar = document.getElementById('targetBar');
+      bar.style.width = `${pct}%`;
+      bar.style.backgroundColor = pct >= 100 ? '#10B981' : (pct >= 50 ? '#F59E0B' : '#3B82F6');
+    }
+
+    function initSort() {
+      const table = document.getElementById('salesTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortField = f; sortDir = 'asc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          salesPage = 1; renderSales();
+        });
+      });
+    }
+
+    function renderSales() {
+      const search = document.getElementById('salesSearch').value.trim().toLowerCase();
+      const month = document.getElementById('filterMonth').value;
+
+      let sales = [...aggregatedSales];
+      if (month) sales = sales.filter(s => (s.date || '').startsWith(month));
+      if (search) sales = sales.filter(s => [s.seqId, s.customerName].some(f => f && String(f).toLowerCase().includes(search)));
+
+      sales = DB.sort(sales, sortField, sortDir);
+      filteredSales = sales;
+
+      const paged = DB.paginate('sales', salesPage, PER_PAGE, sales, false); // passing false so it doesn't query DB
+      const tbody = document.getElementById('salesBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No sales records found</div></div></td></tr>`;
+      } else {
+        const badgeCol = { 'Invoice': 'badge-purple', 'Sale Order': 'badge-blue' };
+        const statCol = { 'Paid': 'badge-green', 'Partial': 'badge-orange', 'Unpaid': 'badge-red', 'Delivered':'badge-green', 'Processing':'badge-yellow', 'Pending':'badge-gray', 'Cancelled':'badge-red', 'Draft':'badge-gray' };
+        
+        tbody.innerHTML = paged.records.map(s => `
+          <tr>
+            <td class="font-medium text-primary">${escapeHtml(s.seqId)}</td>
+            <td><span class="badge ${badgeCol[s.type]||'badge-gray'}">${s.type}</span></td>
+            <td>${escapeHtml(s.customerName)}</td>
+            <td class="text-sm">${DateHelper.format(s.date, 'short')}</td>
+            <td class="font-medium">${Currency.format(s.amount)}</td>
+            <td><span class="badge ${statCol[s.status]||'badge-gray'}">${escapeHtml(s.status)}</span></td>
+            <td>
+              <button class="btn btn-outline-primary btn-xs" onclick="viewDoc('${s.type}', '${s.id}')">View</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      PaginationUI.render('salesPagination', paged, p => { salesPage = p; renderSales(); });
+    }
+
+    function viewDoc(type, id) {
+      if (type === 'Invoice') { window.location.href = `billing.html`; }
+      else if (type === 'Sale Order') { window.location.href = `sale-order.html`; }
+    }
+
+    function exportSales() {
+      if (!RBAC.require('sales', 'export')) return;
+      if (filteredSales.length === 0) { Toast.warning('No data to export.'); return; }
+      const data = filteredSales.map(s => ({
+        'Reference #': s.seqId,
+        'Type': s.type,
+        'Customer': s.customerName,
+        'Date': DateHelper.format(s.date, 'short'),
+        'Amount': s.amount,
+        'Status': s.status
+      }));
+      Export.toExcel(data, `Sales_Report_${document.getElementById('filterMonth').value}`);
+    }
+  </script>
+</body>
+</html>

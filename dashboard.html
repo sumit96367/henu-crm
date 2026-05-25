@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Dashboard - Real-time metrics and analytics.">
+  <title>Dashboard | HenuCRM</title>
+  <link rel="stylesheet" href="assets/css/global.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/animations.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .dashboard-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: var(--space-6); animation: fadeInDown 0.4s ease-out; }
+    .greeting { font-size: 2rem; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .greeting span { color: var(--brand); }
+    .date-display { font-size: var(--text-sm); color: var(--text-muted); font-weight: 500; }
+    
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); margin-bottom: var(--space-6); animation: fadeInUp 0.5s ease-out; }
+    
+    .chart-container { background: white; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm); }
+    .chart-header { font-weight: 600; font-size: var(--text-md); margin-bottom: var(--space-4); color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+    
+    .recent-list { list-style: none; padding: 0; margin: 0; }
+    .recent-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-light); }
+    .recent-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .recent-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .recent-details { flex: 1; }
+    .recent-title { font-weight: 600; font-size: var(--text-sm); margin-bottom: 2px; }
+    .recent-meta { font-size: var(--text-xs); color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    
+    <div class="dashboard-header">
+      <div>
+        <div class="greeting">Hello, <span id="dashUserName">User</span> 👋</div>
+        <div class="text-muted mt-1">Here's what's happening today.</div>
+      </div>
+      <div class="date-display" id="dashDate">Loading date...</div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpiContainer">
+      <!-- Injected by JS -->
+    </div>
+
+    <!-- Main Charts Area -->
+    <div class="grid grid-cols-3 gap-6 mb-6">
+      <div class="chart-container" style="grid-column: span 2; animation: fadeInUp 0.6s ease-out;">
+        <div class="chart-header">
+          Sales & Revenue Trend
+          <select class="form-select" style="width:120px;padding:2px 8px;font-size:12px;height:28px;" id="chartPeriod">
+            <option value="6">Last 6 Months</option>
+            <option value="12">Last 12 Months</option>
+          </select>
+        </div>
+        <div style="position: relative; height:300px; width:100%;">
+          <canvas id="revenueChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-container" style="animation: fadeInUp 0.7s ease-out;">
+        <div class="chart-header">Lead Sources</div>
+        <div style="position: relative; height:300px; width:100%; display:flex; justify-content:center; align-items:center;">
+          <canvas id="leadSourceChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Secondary Area -->
+    <div class="grid grid-cols-3 gap-6">
+      <div class="chart-container" style="animation: fadeInUp 0.8s ease-out;">
+        <div class="chart-header">Open Tasks <a href="modules/tasks.html" class="text-brand text-xs font-medium">View All</a></div>
+        <ul class="recent-list" id="recentTasks"></ul>
+      </div>
+      <div class="chart-container" style="animation: fadeInUp 0.8s ease-out;">
+        <div class="chart-header">Pending Tickets <a href="modules/tickets.html" class="text-brand text-xs font-medium">View All</a></div>
+        <ul class="recent-list" id="recentTickets"></ul>
+      </div>
+      <div class="chart-container" style="animation: fadeInUp 0.8s ease-out;">
+        <div class="chart-header">Recent Activity <a href="modules/developers.html" class="text-brand text-xs font-medium">Logs</a></div>
+        <ul class="recent-list" id="recentActivity"></ul>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/utils.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/rbac.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="data/seed.js"></script>
+  <script>
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = '#6b7280';
+    
+    let revenueChartInst = null;
+    let leadChartInst = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const session = Auth.getSession();
+      document.getElementById('dashUserName').textContent = session.name.split(' ')[0];
+      
+      const dateOpts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+      document.getElementById('dashDate').textContent = new Date().toLocaleDateString('en-US', dateOpts);
+
+      document.getElementById('chartPeriod').addEventListener('change', renderRevenueChart);
+
+      loadDashboardData();
+    });
+
+    function loadDashboardData() {
+      // Load all data
+      const invoices = DB.get('invoices');
+      const leads = DB.get('leads');
+      const tickets = DB.get('tickets');
+      const tasks = DB.get('tasks');
+      const hr = DB.get('hr_employees').filter(e=>e.status==='Active');
+
+      // KPIs
+      const thisMonth = DateHelper.today().substring(0, 7);
+      
+      const revenueThisMonth = invoices.filter(i => (i.invoiceDate||'').startsWith(thisMonth)).reduce((s,i) => s + (i.grandTotal||0), 0);
+      const activeLeads = leads.filter(l => l.status !== 'Converted' && l.status !== 'Dead').length;
+      const openTickets = tickets.filter(t => t.status === 'Open' || t.status === 'Pending').length;
+      const myTasks = tasks.filter(t => t.assignedTo === Auth.getSession().userId && t.status !== 'Done').length;
+
+      document.getElementById('kpiContainer').innerHTML = [
+        { label: 'Revenue (This Month)', value: Currency.format(revenueThisMonth), bg: '#DBEAFE', color: '#1D4ED8', icon: '💰' },
+        { label: 'Active Leads', value: activeLeads, bg: '#D1FAE5', color: '#047857', icon: '🎯' },
+        { label: 'Open Tickets', value: openTickets, bg: '#FEF3C7', color: '#B45309', icon: '🎟️' },
+        { label: 'My Pending Tasks', value: myTasks, bg: '#F3E8FF', color: '#7E22CE', icon: '⚡' }
+      ].map(k => `
+        <div class="stat-card" style="padding:var(--space-5);">
+          <div class="flex justify-between items-start mb-4">
+            <div class="stat-icon" style="background:${k.bg};color:${k.color};font-size:24px;">${k.icon}</div>
+          </div>
+          <div class="text-3xl font-bold mb-1">${k.value}</div>
+          <div class="text-sm font-medium text-muted">${k.label}</div>
+        </div>
+      `).join('');
+
+      renderRevenueChart();
+      renderLeadChart(leads);
+      renderRecentTasks(tasks);
+      renderRecentTickets(tickets);
+      renderRecentActivity();
+    }
+
+    function renderRevenueChart() {
+      const invoices = DB.get('invoices');
+      const monthsCount = parseInt(document.getElementById('chartPeriod').value) || 6;
+      
+      // Generate last N months
+      const labels = [];
+      const data = [];
+      const now = new Date();
+      
+      for (let i = monthsCount - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const monthKey = `${yyyy}-${mm}`;
+        
+        labels.push(d.toLocaleDateString('en-US', { month: 'short' }));
+        
+        const monthSum = invoices.filter(inv => (inv.invoiceDate||'').startsWith(monthKey)).reduce((s, inv) => s + (inv.grandTotal||0), 0);
+        data.push(monthSum);
+      }
+
+      const ctx = document.getElementById('revenueChart').getContext('2d');
+      if (revenueChartInst) revenueChartInst.destroy();
+      
+      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+      gradient.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
+      gradient.addColorStop(1, 'rgba(37, 99, 235, 0)');
+
+      revenueChartInst = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Revenue',
+            data: data,
+            borderColor: '#2563EB',
+            backgroundColor: gradient,
+            borderWidth: 3,
+            pointBackgroundColor: '#fff',
+            pointBorderColor: '#2563EB',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            fill: true,
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#111827', padding: 12, titleFont: { size: 13 }, bodyFont: { size: 14, weight: 'bold' },
+              callbacks: { label: (ctx) => ' ' + Currency.format(ctx.raw) }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, border: { display: false }, grid: { color: '#F3F4F6' }, ticks: { callback: (v) => '₹'+(v/1000)+'k' } },
+            x: { border: { display: false }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderLeadChart(leads) {
+      const sources = {};
+      leads.forEach(l => {
+        const s = l.source || 'Other';
+        sources[s] = (sources[s] || 0) + 1;
+      });
+
+      const ctx = document.getElementById('leadSourceChart').getContext('2d');
+      if (leadChartInst) leadChartInst.destroy();
+      
+      leadChartInst = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(sources),
+          datasets: [{
+            data: Object.values(sources),
+            backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#64748B'],
+            borderWidth: 0,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } }
+          }
+        }
+      });
+    }
+
+    function renderRecentTasks(tasks) {
+      const session = Auth.getSession();
+      const myPending = tasks.filter(t => t.assignedTo === session.userId && t.status !== 'Done')
+                             .sort((a,b) => (a.dueDate||'').localeCompare(b.dueDate||''))
+                             .slice(0, 5);
+      
+      const ul = document.getElementById('recentTasks');
+      if (myPending.length === 0) {
+        ul.innerHTML = '<li class="text-center text-muted text-sm py-4">No open tasks assigned to you.</li>';
+        return;
+      }
+
+      ul.innerHTML = myPending.map(t => `
+        <li class="recent-item">
+          <div class="recent-icon" style="background:#DBEAFE;color:#1D4ED8;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <div class="recent-details">
+            <div class="recent-title">${escapeHtml(t.title)}</div>
+            <div class="recent-meta text-danger font-medium">Due: ${DateHelper.format(t.dueDate,'short')}</div>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function renderRecentTickets(tickets) {
+      const openT = tickets.filter(t => t.status === 'Open' || t.status === 'Pending')
+                           .sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''))
+                           .slice(0, 5);
+      
+      const ul = document.getElementById('recentTickets');
+      if (openT.length === 0) {
+        ul.innerHTML = '<li class="text-center text-muted text-sm py-4">No pending tickets.</li>';
+        return;
+      }
+
+      ul.innerHTML = openT.map(t => `
+        <li class="recent-item">
+          <div class="recent-icon" style="background:#FEF3C7;color:#B45309;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </div>
+          <div class="recent-details">
+            <div class="recent-title">${escapeHtml(t.subject)}</div>
+            <div class="recent-meta">#${t.seqId} • ${DateHelper.format(t.createdAt,'short')}</div>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function renderRecentActivity() {
+      const logs = DB.get('activity_logs').sort((a,b) => (b.timestamp||'').localeCompare(a.timestamp||'')).slice(0, 5);
+      const ul = document.getElementById('recentActivity');
+      
+      if (logs.length === 0) {
+        ul.innerHTML = '<li class="text-center text-muted text-sm py-4">No recent activity.</li>';
+        return;
+      }
+
+      const modColors = {
+        'leads': {bg:'#D1FAE5', c:'#047857'},
+        'billing': {bg:'#F3E8FF', c:'#7E22CE'},
+        'sale_order': {bg:'#DBEAFE', c:'#1D4ED8'},
+        'tickets': {bg:'#FEF3C7', c:'#B45309'}
+      };
+
+      ul.innerHTML = logs.map(l => {
+        const mc = modColors[l.module] || {bg:'#F3F4F6', c:'#374151'};
+        let msg = l.action;
+        if (l.recordSeqId) msg += ` ${l.recordSeqId}`;
+        return `
+        <li class="recent-item">
+          <div class="recent-icon" style="background:${mc.bg};color:${mc.c};text-transform:uppercase;font-size:12px;font-weight:bold;">
+            ${l.module.substring(0,2)}
+          </div>
+          <div class="recent-details">
+            <div class="recent-title">${escapeHtml(msg)}</div>
+            <div class="recent-meta">${escapeHtml(l.userName||'System')} • ${DateHelper.format(l.timestamp,'datetime')}</div>
+          </div>
+        </li>
+      `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>

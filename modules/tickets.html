@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Tickets - Customer support and issue tracking.">
+  <title>Tickets | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <style>
+    /* Chat/Replies styling */
+    .ticket-replies { max-height: 400px; overflow-y: auto; padding: var(--space-4); background: var(--bg-secondary); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-4); }
+    .reply-bubble { max-width: 80%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); position: relative; }
+    .reply-left { align-self: flex-start; background: white; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .reply-right { align-self: flex-end; background: var(--brand); color: white; border-bottom-right-radius: 4px; }
+    .reply-meta { font-size: var(--text-xs); margin-bottom: 4px; opacity: 0.8; display: flex; justify-content: space-between; gap: 16px; }
+    .reply-content { font-size: var(--text-sm); line-height: 1.4; white-space: pre-wrap; }
+    
+    .status-dropdown { padding: 4px 8px; border-radius: 4px; border: 1px solid transparent; font-size: var(--text-sm); font-weight: 500; cursor: pointer; outline: none; }
+    .status-dropdown:focus { border-color: var(--border); }
+    .status-Open { background: #DBEAFE; color: #1D4ED8; }
+    .status-Pending { background: #FEF3C7; color: #B45309; }
+    .status-Resolved { background: #D1FAE5; color: #047857; }
+    .status-Closed { background: #F3F4F6; color: #374151; }
+  </style>
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Support Tickets</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Tickets</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-secondary btn-sm" id="btnExportTickets">Export</button>
+        <button class="btn btn-primary" id="btnCreateTicket">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create Ticket
+        </button>
+      </div>
+    </div>
+
+    <!-- Analytics Cards -->
+    <div class="grid grid-cols-4 mb-6" id="ticketStats"></div>
+
+    <div class="card mb-6">
+      <div class="card-body p-0">
+        <div class="table-toolbar p-4 border-b">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="ticketSearch" placeholder="Search tickets...">
+            </div>
+            <select class="form-select" id="filterStatus" style="width:130px;">
+              <option value="all">All Status</option>
+              <option value="Open">Open</option>
+              <option value="Pending">Pending</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+            <select class="form-select" id="filterPriority" style="width:130px;">
+              <option value="all">All Priority</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table" id="ticketsTable">
+            <thead>
+              <tr>
+                <th data-sort="seqId" style="width:100px;">Ticket #</th>
+                <th data-sort="subject">Subject / Customer</th>
+                <th data-sort="priority">Priority</th>
+                <th data-sort="assignedTo">Assigned To</th>
+                <th data-sort="createdAt">Created Date</th>
+                <th data-sort="status">Status</th>
+                <th style="width:80px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ticketsBody"></tbody>
+          </table>
+        </div>
+        <div id="ticketsPagination" style="padding:var(--space-3);"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    const statusBadge = { 'Open': 'badge-blue', 'Pending': 'badge-orange', 'Resolved': 'badge-green', 'Closed': 'badge-gray' };
+    const priorityBadge = { 'High': 'badge-red', 'Medium': 'badge-yellow', 'Low': 'badge-blue' };
+
+    let ticketPage = 1;
+    const PER_PAGE = 10;
+    let sortField = 'createdAt', sortDir = 'desc';
+    let filteredTickets = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('ticketSearch').addEventListener('input', debounce(() => { ticketPage = 1; renderTickets(); }, 300));
+      document.getElementById('filterStatus').addEventListener('change', () => { ticketPage = 1; renderTickets(); });
+      document.getElementById('filterPriority').addEventListener('change', () => { ticketPage = 1; renderTickets(); });
+      
+      document.getElementById('btnCreateTicket').addEventListener('click', openTicketForm);
+      document.getElementById('btnExportTickets').addEventListener('click', exportTickets);
+
+      RBAC.hideIfCannot('tickets', 'create', '#btnCreateTicket');
+      RBAC.hideIfCannot('tickets', 'export', '#btnExportTickets');
+
+      initSort();
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+      
+      renderStats();
+      renderTickets();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create' && RBAC.can('tickets', 'create')) openTicketForm();
+    }
+
+    function renderStats() {
+      const t = DB.get('tickets');
+      const open = t.filter(x => x.status === 'Open').length;
+      const pend = t.filter(x => x.status === 'Pending').length;
+      const res = t.filter(x => x.status === 'Resolved').length;
+      
+      document.getElementById('ticketStats').innerHTML = [
+        { label: 'Total Tickets', value: t.length, bg: '#F3F4F6', color: '#374151', icon: '🎫' },
+        { label: 'Open', value: open, bg: '#DBEAFE', color: '#1D4ED8', icon: '📬' },
+        { label: 'Pending', value: pend, bg: '#FEF3C7', color: '#B45309', icon: '⏳' },
+        { label: 'Resolved', value: res, bg: '#D1FAE5', color: '#047857', icon: '✅' }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${s.bg};color:${s.color};font-size:20px;">${s.icon}</div>
+          <div class="stat-content">
+            <div class="stat-label">${s.label}</div>
+            <div class="stat-value" style="font-size:1.5rem;">${s.value}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function initSort() {
+      const table = document.getElementById('ticketsTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortField = f; sortDir = 'asc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          ticketPage = 1; renderTickets();
+        });
+      });
+    }
+
+    function renderTickets() {
+      const search = document.getElementById('ticketSearch').value.trim().toLowerCase();
+      const status = document.getElementById('filterStatus').value;
+      const prio   = document.getElementById('filterPriority').value;
+      
+      const session = Auth.getSession();
+      let tickets = DB.get('tickets');
+
+      if (!RBAC.can('tickets', 'edit') && session.role !== 'admin' && session.role !== 'manager') {
+        tickets = tickets.filter(t => t.assignedTo === session.userId || t.createdBy === session.userId);
+      }
+
+      if (search) tickets = tickets.filter(t => [t.seqId, t.subject, t.customerName].some(f => f && String(f).toLowerCase().includes(search)));
+      if (status !== 'all') tickets = tickets.filter(t => t.status === status);
+      if (prio !== 'all')   tickets = tickets.filter(t => t.priority === prio);
+
+      tickets = DB.sort(tickets, sortField, sortDir);
+      filteredTickets = tickets;
+
+      const paged = DB.paginate('tickets', ticketPage, PER_PAGE, tickets);
+      const tbody = document.getElementById('ticketsBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No tickets found</div></div></td></tr>`;
+      } else {
+        const users = DB.get('users');
+        tbody.innerHTML = paged.records.map(t => {
+          const assignee = users.find(u => u.id === t.assignedTo);
+          const assigneeName = assignee ? assignee.name : 'Unassigned';
+          
+          return `
+          <tr class="clickable" onclick="viewTicket('${t.id}')">
+            <td class="font-medium text-primary">${escapeHtml(t.seqId)}</td>
+            <td>
+              <div class="font-medium" style="max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(t.subject)}">${escapeHtml(t.subject)}</div>
+              <div class="text-xs text-muted">${escapeHtml(t.customerName||'')}</div>
+            </td>
+            <td><span class="badge ${priorityBadge[t.priority] || 'badge-gray'}">${escapeHtml(t.priority)}</span></td>
+            <td class="text-sm">${escapeHtml(assigneeName)}</td>
+            <td class="text-sm">${DateHelper.format(t.createdAt, 'datetime')}</td>
+            <td>
+              ${RBAC.can('tickets','edit') ? `
+                <select class="status-dropdown status-${t.status}" onclick="event.stopPropagation()" onchange="quickUpdateStatus('${t.id}', this.value)">
+                  ${['Open','Pending','Resolved','Closed'].map(s => `<option value="${s}" ${t.status===s?'selected':''} class="bg-white text-gray-800">${s}</option>`).join('')}
+                </select>
+              ` : `<span class="badge ${statusBadge[t.status]}">${escapeHtml(t.status)}</span>`}
+            </td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon danger tk-delete-btn" title="Delete" onclick="deleteTicket('${t.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+        }).join('');
+      }
+
+      PaginationUI.render('ticketsPagination', paged, p => { ticketPage = p; renderTickets(); });
+      
+      if (!RBAC.can('tickets', 'delete')) document.querySelectorAll('.tk-delete-btn').forEach(b => b.style.display = 'none');
+    }
+
+    function quickUpdateStatus(id, status) {
+      if (!RBAC.require('tickets', 'edit')) return;
+      const t = DB.find('tickets', id);
+      DB.update('tickets', id, { status });
+      ActivityLog.log({ module:'tickets', recordId:id, action:'status_changed', oldValue:t.status, newValue:status });
+      Toast.success(`Ticket marked as ${status}`);
+      renderStats();
+      renderTickets();
+    }
+
+    function openTicketForm() {
+      if (!RBAC.require('tickets', 'create')) return;
+      const users = DB.get('users').filter(u => u.status === 'active');
+      const leads = DB.get('leads').filter(l => l.status !== 'Converted');
+      
+      const html = `
+        <div class="form-group"><label class="form-label">Subject <span class="required">*</span></label>
+          <input type="text" class="form-control" id="ftSubject" placeholder="Brief summary of issue"></div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Customer Name</label><input type="text" class="form-control" id="ftCust"></div>
+          <div class="form-group"><label class="form-label">Related Lead (Optional)</label>
+            <select class="form-select" id="ftLead"><option value="">-- None --</option>${leads.map(l=>`<option value="${l.id}">${escapeHtml(l.customerName)}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Priority</label>
+            <select class="form-select" id="ftPriority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option></select></div>
+          <div class="form-group"><label class="form-label">Assign To</label>
+            <select class="form-select" id="ftAssign"><option value="">-- Unassigned --</option>${users.map(u=>`<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('')}</select></div>
+        </div>
+        <div class="form-group"><label class="form-label">Description <span class="required">*</span></label>
+          <textarea class="form-control" id="ftDesc" rows="4" placeholder="Detailed description of the issue..."></textarea></div>
+      `;
+
+      Modal.open({
+        title: 'Create Ticket', size: 'md', confirmText: 'Create', content: html,
+        onConfirm: () => {
+          const sub = document.getElementById('ftSubject').value.trim();
+          const desc = document.getElementById('ftDesc').value.trim();
+          if (!sub) { Toast.warning('Subject is required.'); return false; }
+          if (!desc) { Toast.warning('Description is required.'); return false; }
+          
+          const leadId = document.getElementById('ftLead').value;
+          let cust = document.getElementById('ftCust').value.trim();
+          if (leadId && !cust) cust = leads.find(l=>l.id===leadId)?.customerName || '';
+
+          const session = Auth.getSession();
+          const data = {
+            seqId: generateSequentialId('TK', 'tickets'),
+            subject: sub, description: desc, customerName: cust, leadId,
+            priority: document.getElementById('ftPriority').value,
+            assignedTo: document.getElementById('ftAssign').value,
+            status: 'Open', replies: [],
+            createdBy: session.userId
+          };
+
+          const created = DB.create('tickets', data);
+          ActivityLog.log({ module:'tickets', recordId:created.id, recordSeqId:data.seqId, action:'create' });
+          Toast.success('Ticket created successfully!');
+          renderStats();
+          renderTickets();
+        }
+      });
+    }
+
+    function viewTicket(id) {
+      const t = DB.find('tickets', id);
+      if (!t) return;
+      const users = DB.get('users');
+      const assignee = users.find(u => u.id === t.assignedTo)?.name || 'Unassigned';
+      const creator = users.find(u => u.id === t.createdBy)?.name || 'Unknown';
+      const session = Auth.getSession();
+
+      let repliesHtml = (t.replies||[]).map(r => {
+        const isMe = r.userId === session.userId;
+        const u = users.find(u => u.id === r.userId)?.name || 'System';
+        return `
+          <div class="reply-bubble ${isMe ? 'reply-right' : 'reply-left'}">
+            <div class="reply-meta"><span>${escapeHtml(u)}</span><span>${DateHelper.format(r.createdAt,'datetime')}</span></div>
+            <div class="reply-content">${escapeHtml(r.message)}</div>
+          </div>
+        `;
+      }).join('');
+      if (!repliesHtml) repliesHtml = `<div class="text-center text-muted text-sm py-4">No replies yet.</div>`;
+
+      Modal.open({
+        title: `Ticket ${escapeHtml(t.seqId)}`, size: 'lg', showFooter: false,
+        content: `
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <h3 style="margin:0 0 4px;">${escapeHtml(t.subject)}</h3>
+              <div class="text-sm text-muted">Customer: ${escapeHtml(t.customerName||'—')} | Created By: ${escapeHtml(creator)} | ${DateHelper.format(t.createdAt,'datetime')}</div>
+            </div>
+            <div class="text-right">
+              <div class="mb-2"><span class="badge ${priorityBadge[t.priority]||'badge-gray'}">${escapeHtml(t.priority)} Priority</span></div>
+              <div><span class="badge ${statusBadge[t.status]||'badge-gray'}">${escapeHtml(t.status)}</span></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-4 mb-6">
+            <div style="grid-column: span 3; background: #fff; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md);">
+              <div class="font-medium text-sm text-muted mb-2">Description</div>
+              <div style="white-space:pre-wrap;font-size:var(--text-sm);">${escapeHtml(t.description)}</div>
+            </div>
+            <div>
+              <div class="font-medium text-sm text-muted mb-2">Assignee</div>
+              <select class="form-select" id="vtAssignee" onchange="updateTicketAssignee('${t.id}', this.value)" ${!RBAC.can('tickets','edit')?'disabled':''}>
+                <option value="">Unassigned</option>
+                ${users.filter(u=>u.status==='active').map(u=>`<option value="${u.id}" ${t.assignedTo===u.id?'selected':''}>${escapeHtml(u.name)}</option>`).join('')}
+              </select>
+              <div class="font-medium text-sm text-muted mt-4 mb-2">Status</div>
+              <select class="form-select" id="vtStatus" onchange="updateTicketStatusInside('${t.id}', this.value)" ${!RBAC.can('tickets','edit')?'disabled':''}>
+                ${['Open','Pending','Resolved','Closed'].map(s=>`<option ${t.status===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <h5 style="margin-bottom:var(--space-2);">Replies / Internal Notes</h5>
+          <div class="ticket-replies" id="ticketRepliesContainer">${repliesHtml}</div>
+          
+          <div style="display:flex;gap:var(--space-2);">
+            <textarea class="form-control" id="vtReplyText" rows="2" style="flex:1;" placeholder="Type your reply or internal note here..."></textarea>
+            <button class="btn btn-primary" onclick="addReply('${t.id}')">Send</button>
+          </div>
+        `
+      });
+
+      // Auto scroll down
+      setTimeout(() => {
+        const rc = document.getElementById('ticketRepliesContainer');
+        if (rc) rc.scrollTop = rc.scrollHeight;
+      }, 50);
+    }
+
+    function updateTicketAssignee(id, newUserId) {
+      DB.update('tickets', id, { assignedTo: newUserId });
+      ActivityLog.log({ module:'tickets', recordId:id, action:'update', note:'Assignee updated' });
+      renderTickets();
+    }
+    
+    function updateTicketStatusInside(id, newStatus) {
+      quickUpdateStatus(id, newStatus);
+    }
+
+    function addReply(id) {
+      const msg = document.getElementById('vtReplyText').value.trim();
+      if (!msg) return;
+      const session = Auth.getSession();
+      const t = DB.find('tickets', id);
+      const replies = t.replies || [];
+      replies.push({ id: DB.uuid(), userId: session.userId, message: msg, createdAt: new Date().toISOString() });
+      DB.update('tickets', id, { replies });
+      Toast.success('Reply added');
+      viewTicket(id); // reload modal
+      renderTickets();
+    }
+
+    function deleteTicket(id) {
+      if (!RBAC.require('tickets', 'delete')) return;
+      Modal.confirm({ title: 'Delete Ticket', message: 'Delete this support ticket?', onConfirm: () => { DB.delete('tickets', id); Toast.success('Ticket deleted.'); renderStats(); renderTickets(); } });
+    }
+
+    function exportTickets() {
+      if (!RBAC.require('tickets', 'export')) return;
+      if (filteredTickets.length === 0) { Toast.warning('No tickets to export.'); return; }
+      const users = DB.get('users');
+      const data = filteredTickets.map(t => ({
+        'Ticket #': t.seqId, Subject: t.subject, Customer: t.customerName||'',
+        Priority: t.priority,
+        'Assigned To': users.find(u=>u.id===t.assignedTo)?.name || 'Unassigned',
+        'Created Date': DateHelper.format(t.createdAt,'datetime'),
+        Status: t.status
+      }));
+      Export.toExcel(data, `Tickets_${DateHelper.today()}`);
+    }
+  </script>
+</body>
+</html>

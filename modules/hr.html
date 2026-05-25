@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM HR Management - Employees, Attendance, Salary, Leaves, Expenses, Interviews">
+  <title>HR Management | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div id="sidebar"></div>
+  <div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">HR Management</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">HR</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" id="btnAddEmployee">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Employee
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-nav" id="hrTabs" style="overflow-x:auto;white-space:nowrap;padding-bottom:4px;">
+      <button class="tab-btn active" data-tab="employees">Employees</button>
+      <button class="tab-btn" data-tab="attendance">Attendance</button>
+      <button class="tab-btn" data-tab="leaves">Leave Requests</button>
+      <button class="tab-btn" data-tab="salary">Salary</button>
+      <button class="tab-btn" data-tab="expenses">Expenses</button>
+      <button class="tab-btn" data-tab="extra-pay">Extra Pay</button>
+      <button class="tab-btn" data-tab="interviews">Interviews</button>
+      <button class="tab-btn" data-tab="holidays">Holidays</button>
+      <button class="tab-btn" data-tab="form16">Form 16</button>
+      <button class="tab-btn" data-tab="login-history">Login History</button>
+      <button class="tab-btn" data-tab="files">Files</button>
+    </div>
+
+    <!-- ===== TAB: EMPLOYEES ===== -->
+    <div class="tab-content active" id="tab-employees">
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="empSearch" placeholder="Search employees...">
+            </div>
+            <select class="form-select" id="filterEmpDept" style="width:160px;"><option value="all">All Departments</option></select>
+            <select class="form-select" id="filterEmpStatus" style="width:130px;">
+              <option value="all">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="table-toolbar-right">
+            <button class="btn btn-outline-secondary btn-sm" id="btnExportEmp">Export</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Emp ID</th><th>Name</th><th>Department</th><th>Designation</th>
+                <th>Phone</th><th>Join Date</th><th>Salary (₹)</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="empBody"></tbody>
+          </table>
+        </div>
+        <div id="empPagination"></div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: ATTENDANCE ===== -->
+    <div class="tab-content" id="tab-attendance">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-left">
+          <div class="form-group mb-0">
+            <label class="form-label" style="margin-bottom:4px;">Month</label>
+            <input type="month" class="form-control" id="attMonth" style="width:180px;">
+          </div>
+        </div>
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnEditAttendance">Edit Attendance</button>
+          <button class="btn btn-outline-secondary btn-sm" id="btnExportAtt">Export</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 mb-6" id="attStats"></div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Emp ID</th><th>Employee</th><th>Department</th><th>Present</th><th>Absent</th><th>Late</th><th>Leave</th><th>Working Days</th><th>Attendance %</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="attBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: LEAVES ===== -->
+    <div class="tab-content" id="tab-leaves">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-left">
+          <select class="form-select" id="filterLeaveStatus" style="width:150px;">
+            <option value="all">All Status</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+          <select class="form-select" id="filterLeaveEmp" style="width:180px;"><option value="all">All Employees</option></select>
+        </div>
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnApplyLeave">Apply for Leave</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Employee</th><th>Leave Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="leavesBody"></tbody>
+          </table>
+        </div>
+        <div id="leavesPagination"></div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: SALARY ===== -->
+    <div class="tab-content" id="tab-salary">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-left">
+          <div class="form-group mb-0">
+            <label class="form-label" style="margin-bottom:4px;">Month</label>
+            <input type="month" class="form-control" id="salMonth" style="width:180px;">
+          </div>
+        </div>
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnGenerateSalary">Generate Monthly Salary</button>
+          <button class="btn btn-outline-secondary btn-sm" id="btnExportSalary">Export</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Emp ID</th><th>Employee</th><th>Basic (₹)</th><th>Allowances (₹)</th><th>Overtime (₹)</th><th>Deductions (₹)</th><th>Net Salary (₹)</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="salaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: EXPENSES ===== -->
+    <div class="tab-content" id="tab-expenses">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-left">
+          <select class="form-select" id="filterExpStatus" style="width:150px;">
+            <option value="all">All Status</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnClaimExpense">Claim Expense</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Employee</th><th>Type</th><th>Amount</th><th>Date</th><th>Description</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="expensesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: EXTRA PAY ===== -->
+    <div class="tab-content" id="tab-extra-pay">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnAddExtraPay">Add Extra Pay</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Employee</th><th>Month</th><th>Amount (₹)</th><th>Reason</th><th>Added By</th><th>Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="extraPayBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: INTERVIEWS ===== -->
+    <div class="tab-content" id="tab-interviews">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-left">
+          <select class="form-select" id="filterIntStatus" style="width:160px;">
+            <option value="all">All Status</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="Selected">Selected</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnScheduleInterview">Schedule Interview</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Candidate</th><th>Position</th><th>Department</th><th>Date & Time</th><th>Mode</th><th>Interviewers</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="interviewsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: HOLIDAYS ===== -->
+    <div class="tab-content" id="tab-holidays">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnAddHoliday">Add Holiday</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Holiday Name</th><th>Date</th><th>Day</th><th>Type</th><th>Actions</th></tr></thead>
+            <tbody id="holidaysBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: FORM 16 ===== -->
+    <div class="tab-content" id="tab-form16">
+      <div class="table-toolbar" style="margin-bottom:var(--space-4);">
+        <div class="table-toolbar-right">
+          <button class="btn btn-primary btn-sm" id="btnRequestForm16">Request Form 16</button>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr><th>Employee</th><th>Financial Year</th><th>Gross Salary</th><th>Tax Deducted</th><th>Status</th><th>Requested On</th><th>Actions</th></tr></thead>
+            <tbody id="form16Body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: LOGIN HISTORY ===== -->
+    <div class="tab-content" id="tab-login-history">
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr><th>User</th><th>Role</th><th>Login Time</th><th>Logout Time</th><th>Duration</th><th>Device</th></tr></thead>
+            <tbody id="loginHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: FILES ===== -->
+    <div class="tab-content" id="tab-files">
+      <div class="card">
+        <div class="card-header">
+          <h4>HR Documents & Files</h4>
+          <button class="btn btn-primary btn-sm" id="uploadFileBtn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload File
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="empty-state" id="filesEmpty">
+            <div class="empty-illustration">
+              <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+            </div>
+            <h3 class="empty-title">No files uploaded</h3>
+            <p class="empty-desc">Upload HR documents, policies, ID proofs, or payroll files.</p>
+            <button class="btn btn-primary" onclick="document.getElementById('uploadFileBtn').click()">Upload First File</button>
+          </div>
+          <div id="filesList" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+
+  <script>
+    /* ============================================================
+       HR MODULE — Full Logic (All 11 Tabs)
+       ============================================================ */
+
+    const DAYS_OF_WEEK = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const LEAVE_STATUS_BADGE = { Pending:'badge-orange', Approved:'badge-green', Rejected:'badge-red' };
+    const INT_STATUS_BADGE = { Scheduled:'badge-blue', Completed:'badge-green', Cancelled:'badge-gray', Selected:'badge-teal', Rejected:'badge-red', Rescheduled:'badge-orange' };
+
+    let empPage = 1, leavePage = 1;
+    const PER = 10;
+
+    /* ---- Helpers ---- */
+    function getUserName(id) {
+      if (!id) return '—';
+      const u = DB.find('users', id);
+      return u ? u.name : '—';
+    }
+    function getEmpName(id) {
+      if (!id) return '—';
+      const e = DB.find('employees', id);
+      return e ? e.name : getUserName(id);
+    }
+    function getEmpOptions(emptyLabel = '-- Select Employee --') {
+      const emps = DB.get('employees').filter(e => e.status === 'Active');
+      return `<option value="">${emptyLabel}</option>` + emps.map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${escapeHtml(e.empId||'')})</option>`).join('');
+    }
+    function getUserOptions(emptyLabel = '-- Select User --') {
+      const users = DB.get('users').filter(u => u.status === 'active');
+      return `<option value="">${emptyLabel}</option>` + users.map(u => `<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('');
+    }
+
+    /* ============================================================
+       INIT
+       ============================================================ */
+    document.addEventListener('DOMContentLoaded', () => {
+      Tabs.init('hrTabs', onTabChange);
+
+      // Set default month inputs to current month
+      const curMonth = DateHelper.currentMonth();
+      document.getElementById('attMonth').value = curMonth;
+      document.getElementById('salMonth').value = curMonth;
+
+      // Populate department filter
+      populateDeptFilter();
+
+      // Employee tab
+      document.getElementById('empSearch').addEventListener('input', debounce(() => { empPage = 1; renderEmployees(); }, 300));
+      document.getElementById('filterEmpDept').addEventListener('change', () => { empPage = 1; renderEmployees(); });
+      document.getElementById('filterEmpStatus').addEventListener('change', () => { empPage = 1; renderEmployees(); });
+      document.getElementById('btnAddEmployee').addEventListener('click', () => openEmployeeForm());
+      document.getElementById('btnExportEmp').addEventListener('click', exportEmployees);
+
+      // Attendance tab
+      document.getElementById('attMonth').addEventListener('change', renderAttendance);
+      document.getElementById('btnEditAttendance').addEventListener('click', openEditAttendanceModal);
+      document.getElementById('btnExportAtt').addEventListener('click', exportAttendance);
+
+      // Leave tab
+      document.getElementById('filterLeaveStatus').addEventListener('change', () => { leavePage = 1; renderLeaves(); });
+      document.getElementById('filterLeaveEmp').addEventListener('change', () => { leavePage = 1; renderLeaves(); });
+      document.getElementById('btnApplyLeave').addEventListener('click', openLeaveForm);
+
+      // Salary tab
+      document.getElementById('salMonth').addEventListener('change', renderSalary);
+      document.getElementById('btnGenerateSalary').addEventListener('click', generateMonthlySalary);
+      document.getElementById('btnExportSalary').addEventListener('click', exportSalary);
+
+      // Expenses tab
+      document.getElementById('filterExpStatus').addEventListener('change', renderExpenses);
+      document.getElementById('btnClaimExpense').addEventListener('click', openExpenseForm);
+
+      // Extra pay
+      document.getElementById('btnAddExtraPay').addEventListener('click', openExtraPayForm);
+
+      // Interviews
+      document.getElementById('filterIntStatus').addEventListener('change', renderInterviews);
+      document.getElementById('btnScheduleInterview').addEventListener('click', openInterviewForm);
+
+      // Holidays
+      document.getElementById('btnAddHoliday').addEventListener('click', openHolidayForm);
+
+      // Form 16
+      document.getElementById('btnRequestForm16').addEventListener('click', openForm16Request);
+
+      // Files
+      document.getElementById('uploadFileBtn').addEventListener('click', handleHRFileUpload);
+
+      // Populate leave employee filter
+      DB.get('employees').filter(e => e.status === 'Active').forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.id; opt.textContent = e.name;
+        document.getElementById('filterLeaveEmp').appendChild(opt);
+      });
+
+      // RBAC guard on HR actions
+      RBAC.hideIfCannot('hr', 'create', '#btnAddEmployee');
+      RBAC.hideIfCannot('hr', 'create', '#btnApplyLeave');
+      RBAC.hideIfCannot('hr', 'create', '#btnGenerateSalary');
+
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+
+      renderEmployees();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      const validTabs = ['employees','attendance','leaves','salary','expenses','extra-pay','interviews','holidays','form16','login-history','files'];
+      if (validTabs.includes(hash)) {
+        document.querySelector(`.tab-btn[data-tab="${hash}"]`)?.click();
+      }
+    }
+
+    function onTabChange(tab) {
+      const map = {
+        attendance: renderAttendance,
+        leaves: renderLeaves,
+        salary: renderSalary,
+        expenses: renderExpenses,
+        'extra-pay': renderExtraPay,
+        interviews: renderInterviews,
+        holidays: renderHolidays,
+        form16: renderForm16,
+        'login-history': renderLoginHistory,
+        files: renderHRFiles
+      };
+      if (map[tab]) map[tab]();
+    }
+
+    function populateDeptFilter() {
+      const depts = [...new Set(DB.get('employees').map(e => e.department).filter(Boolean))];
+      const sel = document.getElementById('filterEmpDept');
+      depts.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d; opt.textContent = d;
+        sel.appendChild(opt);
+      });
+    }
+
+    /* ============================================================
+       TAB 1: EMPLOYEES
+       ============================================================ */
+    function renderEmployees() {
+      const search = document.getElementById('empSearch').value.trim().toLowerCase();
+      const dept   = document.getElementById('filterEmpDept').value;
+      const status = document.getElementById('filterEmpStatus').value;
+
+      let emps = DB.get('employees');
+      if (search)         emps = emps.filter(e => [e.name, e.empId, e.designation, e.phone, e.email].some(f => f && String(f).toLowerCase().includes(search)));
+      if (dept !== 'all') emps = emps.filter(e => e.department === dept);
+      if (status !== 'all') emps = emps.filter(e => e.status === status);
+
+      emps = DB.sort(emps, 'name', 'asc');
+      const paged = DB.paginate('employees', empPage, PER, emps);
+
+      const tbody = document.getElementById('empBody');
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="table-empty"><div class="empty-title">No employees found</div><div class="empty-desc">Add your first employee using the button above.</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(e => `
+          <tr class="clickable" onclick="viewEmployee('${e.id}')">
+            <td class="font-medium text-primary">${escapeHtml(e.empId||'—')}</td>
+            <td>
+              <div class="flex items-center gap-3">
+                <div class="avatar" style="background:${getAvatarGradient(e.name)};width:32px;height:32px;font-size:12px;">${getInitials(e.name)}</div>
+                <div>
+                  <div class="font-medium">${escapeHtml(e.name)}</div>
+                  <div class="text-xs text-muted">${escapeHtml(e.email||'')}</div>
+                </div>
+              </div>
+            </td>
+            <td class="text-sm">${escapeHtml(e.department||'—')}</td>
+            <td class="text-sm">${escapeHtml(e.designation||'—')}</td>
+            <td class="text-sm">${escapeHtml(e.phone||'—')}</td>
+            <td class="text-sm">${DateHelper.format(e.joinDate,'short')}</td>
+            <td class="text-sm font-medium">${Currency.format(e.salary||0)}</td>
+            <td><span class="badge ${e.status==='Active'?'badge-green':'badge-gray'}">${escapeHtml(e.status||'—')}</span></td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon" title="View" onclick="viewEmployee('${e.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button class="btn-icon" title="Edit" onclick="openEmployeeForm('${e.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+                <button class="btn-icon ${e.status==='Active'?'danger':''}" title="${e.status==='Active'?'Deactivate':'Activate'}" onclick="toggleEmpStatus('${e.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+      PaginationUI.render('empPagination', paged, p => { empPage = p; renderEmployees(); });
+    }
+
+    function openEmployeeForm(id = null) {
+      if (!RBAC.require('hr', id ? 'edit' : 'create')) return;
+      const emp = id ? DB.find('employees', id) : null;
+
+      const depts = DB.getObject('master_departments') || ['Sales','Support','HR','Development','Finance','Operations'];
+      const deptOptions = depts.map(d => `<option value="${escapeHtml(d)}" ${emp?.department===d?'selected':''}>${escapeHtml(d)}</option>`).join('');
+
+      const html = `
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Full Name <span class="required">*</span></label>
+            <input type="text" class="form-control" id="efName" value="${escapeHtml(emp?.name||'')}" placeholder="Full name"></div>
+          <div class="form-group"><label class="form-label">Employee ID</label>
+            <input type="text" class="form-control" id="efEmpId" value="${escapeHtml(emp?.empId||'')}" placeholder="Auto-generated if empty" ${emp?'readonly':''}></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Phone <span class="required">*</span></label>
+            <input type="tel" class="form-control" id="efPhone" value="${escapeHtml(emp?.phone||'')}" placeholder="10-digit number"></div>
+          <div class="form-group"><label class="form-label">Email</label>
+            <input type="email" class="form-control" id="efEmail" value="${escapeHtml(emp?.email||'')}" placeholder="email@example.com"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Department <span class="required">*</span></label>
+            <select class="form-select" id="efDept"><option value="">Select Department</option>${deptOptions}</select></div>
+          <div class="form-group"><label class="form-label">Designation <span class="required">*</span></label>
+            <input type="text" class="form-control" id="efDesig" value="${escapeHtml(emp?.designation||'')}" placeholder="Job title"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Join Date</label>
+            <input type="date" class="form-control" id="efJoinDate" value="${emp?.joinDate?DateHelper.format(emp.joinDate,'input'):DateHelper.today()}"></div>
+          <div class="form-group"><label class="form-label">Monthly Salary (₹)</label>
+            <input type="number" class="form-control" id="efSalary" value="${emp?.salary||0}" min="0"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Status</label>
+            <select class="form-select" id="efStatus">
+              <option value="Active" ${(!emp||emp.status==='Active')?'selected':''}>Active</option>
+              <option value="Inactive" ${emp?.status==='Inactive'?'selected':''}>Inactive</option>
+            </select></div>
+          <div class="form-group"><label class="form-label">Emergency Contact</label>
+            <input type="text" class="form-control" id="efEmergency" value="${escapeHtml(emp?.emergencyContact||'')}" placeholder="Name - Phone"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Address</label>
+          <textarea class="form-control" id="efAddress" rows="2" placeholder="Full address">${escapeHtml(emp?.address||'')}</textarea></div>
+      `;
+
+      Drawer.open(emp ? 'Edit Employee' : 'Add New Employee', html, {
+        footer: `<button class="btn btn-secondary" onclick="Drawer.close()">Cancel</button><button class="btn btn-primary" id="saveEmpBtn">Save Employee</button>`
+      });
+      setTimeout(() => {
+        document.getElementById('saveEmpBtn')?.addEventListener('click', () => saveEmployee(id));
+      }, 100);
+    }
+
+    function saveEmployee(id) {
+      const name  = document.getElementById('efName')?.value.trim();
+      const phone = document.getElementById('efPhone')?.value.trim();
+      const dept  = document.getElementById('efDept')?.value;
+      const desig = document.getElementById('efDesig')?.value.trim();
+
+      if (!name)  { Toast.warning('Employee name is required.'); return; }
+      if (!phone || !Validate.phone(phone)) { Toast.warning('Valid 10-digit phone is required.'); return; }
+      if (!dept)  { Toast.warning('Department is required.'); return; }
+      if (!desig) { Toast.warning('Designation is required.'); return; }
+
+      const session = Auth.getSession();
+      const data = {
+        name, phone, department: dept, designation: desig,
+        email:            document.getElementById('efEmail')?.value.trim() || '',
+        joinDate:         document.getElementById('efJoinDate')?.value || DateHelper.today(),
+        salary:           parseFloat(document.getElementById('efSalary')?.value) || 0,
+        status:           document.getElementById('efStatus')?.value || 'Active',
+        address:          document.getElementById('efAddress')?.value.trim() || '',
+        emergencyContact: document.getElementById('efEmergency')?.value.trim() || ''
+      };
+
+      if (id) {
+        const old = DB.find('employees', id);
+        DB.update('employees', id, data);
+        ActivityLog.logChanges('hr', old, old, data);
+        Toast.success('Employee updated successfully!');
+      } else {
+        data.empId = generateSequentialId('EMP', 'employees');
+        const created = DB.create('employees', data);
+        ActivityLog.log({ module:'hr', recordId:created.id, recordSeqId:created.empId, action:'create', note:`Employee ${name} added` });
+        Toast.success('Employee added successfully!');
+      }
+      Drawer.close();
+      renderEmployees();
+    }
+
+    function viewEmployee(id) {
+      const e = DB.find('employees', id);
+      if (!e) return;
+      const curMonth = DateHelper.currentMonth();
+      const att = DB.get('attendance').find(a => a.employeeId === id && a.month === curMonth);
+      const attPct = att ? Math.round((att.present / (att.workingDays || 26)) * 100) : 'N/A';
+      const lastSalaries = DB.get('salary').filter(s => s.employeeId === id).slice(-3).reverse();
+
+      Modal.open({
+        title: `${escapeHtml(e.empId)} — ${escapeHtml(e.name)}`,
+        size: 'lg', showFooter: false,
+        content: `
+          <div class="grid grid-cols-2" style="gap:var(--space-4);">
+            <div><label class="form-label text-muted">Department</label><div>${escapeHtml(e.department||'—')}</div></div>
+            <div><label class="form-label text-muted">Designation</label><div>${escapeHtml(e.designation||'—')}</div></div>
+            <div><label class="form-label text-muted">Phone</label><div>${escapeHtml(e.phone||'—')}</div></div>
+            <div><label class="form-label text-muted">Email</label><div>${escapeHtml(e.email||'—')}</div></div>
+            <div><label class="form-label text-muted">Join Date</label><div>${DateHelper.format(e.joinDate,'short')}</div></div>
+            <div><label class="form-label text-muted">Monthly Salary</label><div class="font-semibold">${Currency.format(e.salary||0)}</div></div>
+            <div><label class="form-label text-muted">Status</label><div><span class="badge ${e.status==='Active'?'badge-green':'badge-gray'}">${e.status}</span></div></div>
+            <div><label class="form-label text-muted">Attendance (${DateHelper.monthLabel(curMonth)})</label><div class="font-semibold">${att?att.present+' days present':''} ${attPct !== 'N/A' ? '('+attPct+'%)' : 'No record'}</div></div>
+            <div style="grid-column:span 2;"><label class="form-label text-muted">Address</label><div>${escapeHtml(e.address||'—')}</div></div>
+            <div style="grid-column:span 2;"><label class="form-label text-muted">Emergency Contact</label><div>${escapeHtml(e.emergencyContact||'—')}</div></div>
+          </div>
+          ${lastSalaries.length > 0 ? `<h5 style="margin:var(--space-4) 0 var(--space-2);">Recent Salary</h5>
+          <table class="data-table"><thead><tr><th>Month</th><th>Basic</th><th>Net Salary</th><th>Status</th></tr></thead><tbody>
+          ${lastSalaries.map(s=>`<tr><td>${DateHelper.monthLabel(s.month)}</td><td>${Currency.format(s.basicSalary)}</td><td>${Currency.format(s.netSalary)}</td><td><span class="badge ${s.paymentStatus==='Paid'?'badge-green':'badge-orange'}">${s.paymentStatus}</span></td></tr>`).join('')}
+          </tbody></table>` : ''}
+          <div style="margin-top:var(--space-4);display:flex;gap:var(--space-2);justify-content:flex-end;">
+            <button class="btn btn-outline-secondary btn-sm" onclick="Modal.close();openEmployeeForm('${e.id}')">Edit</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="Modal.close();toggleEmpStatus('${e.id}')">${e.status==='Active'?'Deactivate':'Activate'}</button>
+          </div>
+        `
+      });
+    }
+
+    function toggleEmpStatus(id) {
+      if (!RBAC.require('hr', 'edit')) return;
+      const emp = DB.find('employees', id);
+      if (!emp) return;
+      const newStatus = emp.status === 'Active' ? 'Inactive' : 'Active';
+      Modal.confirm({
+        title: `${newStatus === 'Inactive' ? 'Deactivate' : 'Activate'} Employee`,
+        message: `Are you sure you want to ${newStatus === 'Inactive' ? 'deactivate' : 'activate'} ${escapeHtml(emp.name)}?`,
+        onConfirm: () => {
+          DB.update('employees', id, { status: newStatus });
+          ActivityLog.log({ module:'hr', recordId:id, recordSeqId:emp.empId, action:'status_changed', oldValue:emp.status, newValue:newStatus });
+          Toast.success(`Employee ${newStatus === 'Inactive' ? 'deactivated' : 'activated'}.`);
+          renderEmployees();
+        }
+      });
+    }
+
+    function exportEmployees() {
+      const emps = DB.get('employees');
+      Export.toExcel(emps.map(e => ({
+        'Emp ID': e.empId, Name: e.name, Department: e.department,
+        Designation: e.designation, Phone: e.phone, Email: e.email||'',
+        'Join Date': DateHelper.format(e.joinDate,'short'),
+        'Salary': e.salary||0, Status: e.status
+      })), `Employees_${DateHelper.today()}`);
+    }
+
+    /* ============================================================
+       TAB 2: ATTENDANCE
+       ============================================================ */
+    function renderAttendance() {
+      const month = document.getElementById('attMonth').value || DateHelper.currentMonth();
+      const emps = DB.get('employees').filter(e => e.status === 'Active');
+      const records = DB.get('attendance');
+
+      let totalPresent = 0, totalAbsent = 0;
+      const rows = emps.map(e => {
+        const rec = records.find(r => r.employeeId === e.id && r.month === month);
+        const wd  = rec?.workingDays || 26;
+        const p   = rec?.present || 0;
+        const a   = rec?.absent  || 0;
+        const lt  = rec?.late    || 0;
+        const lv  = rec?.leave   || 0;
+        const pct = Math.round((p / wd) * 100);
+        totalPresent += p;
+        totalAbsent  += a;
+        return { e, rec, wd, p, a, lt, lv, pct };
+      });
+
+      document.getElementById('attStats').innerHTML = [
+        { label:'Avg Attendance', value: rows.length ? Math.round(rows.reduce((s,r)=>s+r.pct,0)/rows.length) + '%' : '0%', bg:'#D1FAE5', color:'#059669' },
+        { label:'Total Present Days', value: totalPresent, bg:'#DBEAFE', color:'#2563EB' },
+        { label:'Total Absent Days', value: totalAbsent, bg:'#FEE2E2', color:'#DC2626' }
+      ].map(s => `<div class="stat-card"><div class="stat-icon" style="background:${s.bg};color:${s.color};">📊</div><div class="stat-content"><div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div></div></div>`).join('');
+
+      document.getElementById('attBody').innerHTML = rows.length === 0
+        ? `<tr><td colspan="10"><div class="table-empty"><div class="empty-title">No active employees</div></div></td></tr>`
+        : rows.map(({e, rec, wd, p, a, lt, lv, pct}) => `
+          <tr>
+            <td class="text-primary font-medium">${escapeHtml(e.empId||'—')}</td>
+            <td><div class="font-medium">${escapeHtml(e.name)}</div></td>
+            <td class="text-sm">${escapeHtml(e.department||'—')}</td>
+            <td class="text-center">${p}</td>
+            <td class="text-center ${a>5?'text-danger font-medium':''}">${a}</td>
+            <td class="text-center">${lt}</td>
+            <td class="text-center">${lv}</td>
+            <td class="text-center">${wd}</td>
+            <td>
+              <div class="flex items-center gap-2">
+                <div class="progress" style="width:80px;"><div class="progress-bar" style="width:${pct}%;background:${pct>=80?'#10B981':pct>=60?'#F59E0B':'#EF4444'}"></div></div>
+                <span class="text-sm ${pct<60?'text-danger':''}">${pct}%</span>
+              </div>
+            </td>
+            <td>
+              <button class="btn btn-outline-secondary btn-xs" onclick="openAttendanceEdit('${e.id}','${month}')">Edit</button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openAttendanceEdit(empId, month) {
+      if (!RBAC.require('hr', 'edit')) return;
+      const emp = DB.find('employees', empId);
+      const rec = DB.get('attendance').find(r => r.employeeId === empId && r.month === month) || {};
+      Modal.open({
+        title: `Attendance — ${escapeHtml(emp?.name||'')} (${DateHelper.monthLabel(month)})`,
+        size: 'sm', confirmText: 'Save',
+        content: `
+          <div class="form-row form-row-2">
+            <div class="form-group"><label class="form-label">Present Days</label><input type="number" class="form-control" id="atPresent" value="${rec.present||0}" min="0" max="31"></div>
+            <div class="form-group"><label class="form-label">Absent Days</label><input type="number" class="form-control" id="atAbsent" value="${rec.absent||0}" min="0" max="31"></div>
+          </div>
+          <div class="form-row form-row-2">
+            <div class="form-group"><label class="form-label">Late Days</label><input type="number" class="form-control" id="atLate" value="${rec.late||0}" min="0"></div>
+            <div class="form-group"><label class="form-label">Leave Days</label><input type="number" class="form-control" id="atLeave" value="${rec.leave||0}" min="0"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Working Days in Month</label><input type="number" class="form-control" id="atWd" value="${rec.workingDays||26}" min="1" max="31"></div>
+        `,
+        onConfirm: () => {
+          const attData = {
+            employeeId:  empId, employeeName: emp?.name || '',
+            month,
+            present:     parseInt(document.getElementById('atPresent').value) || 0,
+            absent:      parseInt(document.getElementById('atAbsent').value)  || 0,
+            late:        parseInt(document.getElementById('atLate').value)    || 0,
+            leave:       parseInt(document.getElementById('atLeave').value)   || 0,
+            workingDays: parseInt(document.getElementById('atWd').value)      || 26
+          };
+          DB.upsert('attendance', { employeeId: empId, month }, attData);
+          Toast.success('Attendance updated.');
+          renderAttendance();
+        }
+      });
+    }
+
+    function openEditAttendanceModal() {
+      openAttendanceEdit('', document.getElementById('attMonth').value);
+    }
+
+    function exportAttendance() {
+      const month = document.getElementById('attMonth').value;
+      const emps = DB.get('employees').filter(e => e.status === 'Active');
+      const records = DB.get('attendance');
+      const data = emps.map(e => {
+        const rec = records.find(r => r.employeeId === e.id && r.month === month) || {};
+        const pct = Math.round(((rec.present||0) / (rec.workingDays||26)) * 100);
+        return { 'Emp ID':e.empId, Name:e.name, Department:e.department, Present:rec.present||0, Absent:rec.absent||0, Late:rec.late||0, Leave:rec.leave||0, 'Working Days':rec.workingDays||26, 'Attendance %':pct+'%' };
+      });
+      Export.toExcel(data, `Attendance_${month}`);
+    }
+
+    /* ============================================================
+       TAB 3: LEAVE REQUESTS
+       ============================================================ */
+    function renderLeaves() {
+      const status = document.getElementById('filterLeaveStatus').value;
+      const empId  = document.getElementById('filterLeaveEmp').value;
+      const session = Auth.getSession();
+
+      let leaves = DB.get('hr_leaves');
+
+      // Non-HR/Admin/Manager: see only own leave requests
+      if (!RBAC.can('hr','edit')) {
+        const myEmp = DB.get('employees').find(e => e.email === session.email);
+        if (myEmp) leaves = leaves.filter(l => l.employeeId === myEmp.id);
+      }
+
+      if (status !== 'all') leaves = leaves.filter(l => l.status === status);
+      if (empId  !== 'all') leaves = leaves.filter(l => l.employeeId === empId);
+
+      leaves = DB.sort(leaves, 'createdAt', 'desc');
+      const paged = DB.paginate('hr_leaves', leavePage, PER, leaves);
+
+      document.getElementById('leavesBody').innerHTML = paged.records.length === 0
+        ? `<tr><td colspan="8"><div class="table-empty"><div class="empty-title">No leave requests found</div></div></td></tr>`
+        : paged.records.map(l => `
+          <tr>
+            <td class="font-medium">${escapeHtml(l.employeeName||'—')}</td>
+            <td><span class="badge badge-gray">${escapeHtml(l.leaveType)}</span></td>
+            <td class="text-sm">${DateHelper.format(l.fromDate,'short')}</td>
+            <td class="text-sm">${DateHelper.format(l.toDate,'short')}</td>
+            <td class="text-center font-medium">${l.days||'—'}</td>
+            <td class="text-sm" style="max-width:200px;white-space:normal;">${escapeHtml(l.reason||'—')}</td>
+            <td><span class="badge ${LEAVE_STATUS_BADGE[l.status]||'badge-gray'}">${l.status}</span></td>
+            <td>
+              <div class="table-actions">
+                ${l.status === 'Pending' && RBAC.can('hr','edit') ? `
+                  <button class="btn btn-outline-success btn-xs" onclick="actLeave('${l.id}','Approved')">Approve</button>
+                  <button class="btn btn-outline-danger btn-xs" onclick="actLeave('${l.id}','Rejected')">Reject</button>
+                ` : l.status !== 'Pending' ? `<span class="text-xs text-muted">${l.approvedBy ? 'By '+escapeHtml(l.approvedBy) : ''}</span>` : '—'}
+                ${RBAC.can('hr','delete') ? `<button class="btn-icon danger" onclick="deleteLeave('${l.id}')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg></button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+
+      PaginationUI.render('leavesPagination', paged, p => { leavePage = p; renderLeaves(); });
+    }
+
+    function openLeaveForm() {
+      const html = `
+        <div class="form-group"><label class="form-label">Employee <span class="required">*</span></label>
+          <select class="form-select" id="flEmp">${getEmpOptions()}</select></div>
+        <div class="form-group"><label class="form-label">Leave Type <span class="required">*</span></label>
+          <select class="form-select" id="flType">
+            ${(DB.getObject('master_leave_names') || ['Sick Leave','Casual Leave','Earned Leave','Half Day','Maternity Leave']).map(t=>`<option>${escapeHtml(t)}</option>`).join('')}
+          </select></div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">From Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="flFrom" onchange="calcLeaveDays()"></div>
+          <div class="form-group"><label class="form-label">To Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="flTo" onchange="calcLeaveDays()"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Number of Days</label>
+          <input type="number" class="form-control" id="flDays" readonly value="0" style="background:var(--bg-secondary);"></div>
+        <div class="form-group"><label class="form-label">Reason <span class="required">*</span></label>
+          <textarea class="form-control" id="flReason" rows="3" placeholder="Reason for leave request..."></textarea></div>
+      `;
+      Modal.open({
+        title: 'Apply for Leave', size: 'md', confirmText: 'Submit Request', content: html,
+        onConfirm: () => {
+          const empId  = document.getElementById('flEmp').value;
+          const from   = document.getElementById('flFrom').value;
+          const to     = document.getElementById('flTo').value;
+          const reason = document.getElementById('flReason').value.trim();
+          if (!empId)  { Toast.warning('Select an employee.'); return; }
+          if (!from || !to) { Toast.warning('From and To dates are required.'); return; }
+          if (from > to)    { Toast.warning('From date cannot be after To date.'); return; }
+          if (!reason)      { Toast.warning('Reason is required.'); return; }
+
+          const emp  = DB.find('employees', empId);
+          const holidays = DB.get('holidays');
+          const days = DateHelper.workingDays(from, to, holidays);
+
+          const session = Auth.getSession();
+          DB.create('hr_leaves', {
+            employeeId:   empId, employeeName: emp?.name || '',
+            leaveType:    document.getElementById('flType').value,
+            fromDate:     from, toDate: to, days,
+            reason, status: 'Pending',
+            createdBy:    session?.userId || ''
+          });
+          Toast.success('Leave request submitted!');
+          renderLeaves();
+        }
+      });
+    }
+
+    function calcLeaveDays() {
+      const from = document.getElementById('flFrom')?.value;
+      const to   = document.getElementById('flTo')?.value;
+      if (from && to && from <= to) {
+        const holidays = DB.get('holidays');
+        document.getElementById('flDays').value = DateHelper.workingDays(from, to, holidays);
+      }
+    }
+
+    function actLeave(id, status) {
+      if (!RBAC.require('hr', 'edit')) return;
+      const leave = DB.find('hr_leaves', id);
+      if (!leave) return;
+      const session = Auth.getSession();
+      DB.update('hr_leaves', id, { status, approvedBy: session?.name || '' });
+
+      // If approved: update attendance leave count for that month
+      if (status === 'Approved') {
+        const month = leave.fromDate.substring(0, 7);
+        const rec = DB.get('attendance').find(r => r.employeeId === leave.employeeId && r.month === month);
+        if (rec) {
+          DB.update('attendance', rec.id, { leave: (rec.leave || 0) + (leave.days || 0) });
+        }
+      }
+
+      ActivityLog.log({ module:'hr', recordId:id, action:'status_changed', oldValue:'Pending', newValue:status, note:`Leave ${status} by ${session?.name}` });
+      Toast.success(`Leave request ${status.toLowerCase()}.`);
+      renderLeaves();
+    }
+
+    function deleteLeave(id) {
+      if (!RBAC.require('hr','delete')) return;
+      Modal.confirm({
+        title: 'Delete Leave Request',
+        message: 'Delete this leave request?',
+        onConfirm: () => { DB.delete('hr_leaves', id); Toast.success('Leave request deleted.'); renderLeaves(); }
+      });
+    }
+
+    /* ============================================================
+       TAB 4: SALARY
+       ============================================================ */
+    function renderSalary() {
+      const month = document.getElementById('salMonth').value || DateHelper.currentMonth();
+      const emps  = DB.get('employees').filter(e => e.status === 'Active');
+      const recs  = DB.get('salary').filter(s => s.month === month);
+
+      document.getElementById('salaryBody').innerHTML = emps.length === 0
+        ? `<tr><td colspan="9"><div class="table-empty"><div class="empty-title">No active employees</div></div></td></tr>`
+        : emps.map(e => {
+            const sal = recs.find(r => r.employeeId === e.id) || null;
+            if (!sal) {
+              return `<tr>
+                <td class="text-primary">${escapeHtml(e.empId||'—')}</td>
+                <td class="font-medium">${escapeHtml(e.name)}</td>
+                <td colspan="6" class="text-muted text-sm">No salary record for ${DateHelper.monthLabel(month)}</td>
+                <td><button class="btn btn-outline-primary btn-xs" onclick="generateSingleSalary('${e.id}','${month}')">Generate</button></td>
+              </tr>`;
+            }
+            return `<tr>
+              <td class="text-primary">${escapeHtml(e.empId||'—')}</td>
+              <td class="font-medium">${escapeHtml(e.name)}</td>
+              <td>${Currency.format(sal.basicSalary||0)}</td>
+              <td>${Currency.format(sal.allowances||0)}</td>
+              <td class="text-success">${Currency.format(sal.overtimePay||0)}</td>
+              <td class="text-danger">${Currency.format(sal.deductions||0)}</td>
+              <td class="font-semibold">${Currency.format(sal.netSalary||0)}</td>
+              <td><span class="badge ${sal.paymentStatus==='Paid'?'badge-green':'badge-orange'}">${sal.paymentStatus}</span></td>
+              <td>
+                <div class="table-actions">
+                  <button class="btn btn-outline-secondary btn-xs" onclick="editSalary('${sal.id}')">Edit</button>
+                  ${sal.paymentStatus !== 'Paid' ? `<button class="btn btn-outline-success btn-xs" onclick="markSalaryPaid('${sal.id}')">Mark Paid</button>` : ''}
+                  <button class="btn-icon" title="Download Payslip" onclick="downloadPayslip('${sal.id}')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('');
+    }
+
+    function generateMonthlySalary() {
+      if (!RBAC.require('hr','create')) return;
+      const month = document.getElementById('salMonth').value || DateHelper.currentMonth();
+      const emps  = DB.get('employees').filter(e => e.status === 'Active');
+      const existing = DB.get('salary').filter(s => s.month === month);
+      let created = 0;
+
+      emps.forEach(e => {
+        if (existing.find(s => s.employeeId === e.id)) return; // already generated
+        const extraPay = DB.get('hr_extra_pay').filter(p => p.employeeId === e.id && p.month === month).reduce((s,p)=>s+(p.amount||0),0);
+        const basic = e.salary || 0;
+        const allowances = Math.round(basic * 0.1);
+        const deductions = Math.round(basic * 0.17); // PF 12% + TDS 5%
+        DB.create('salary', {
+          seqId:        generateSequentialId('SAL', 'salary'),
+          employeeId:   e.id, employeeName: e.name,
+          month,
+          basicSalary:  basic,
+          allowances,
+          overtimePay:  extraPay,
+          deductions,
+          netSalary:    basic + allowances + extraPay - deductions,
+          paymentStatus:'Pending'
+        });
+        created++;
+      });
+
+      if (created === 0) Toast.info('All salary records already generated for this month.');
+      else Toast.success(`${created} salary record(s) generated for ${DateHelper.monthLabel(month)}!`);
+      renderSalary();
+    }
+
+    function generateSingleSalary(empId, month) {
+      const e = DB.find('employees', empId);
+      if (!e) return;
+      const extraPay = DB.get('hr_extra_pay').filter(p => p.employeeId === empId && p.month === month).reduce((s,p)=>s+(p.amount||0),0);
+      const basic = e.salary || 0;
+      const allowances = Math.round(basic * 0.1);
+      const deductions = Math.round(basic * 0.17);
+      DB.create('salary', {
+        seqId: generateSequentialId('SAL','salary'),
+        employeeId: empId, employeeName: e.name, month,
+        basicSalary: basic, allowances, overtimePay: extraPay,
+        deductions, netSalary: basic + allowances + extraPay - deductions, paymentStatus: 'Pending'
+      });
+      Toast.success(`Salary generated for ${e.name}.`);
+      renderSalary();
+    }
+
+    function editSalary(id) {
+      if (!RBAC.require('hr','edit')) return;
+      const sal = DB.find('salary', id);
+      if (!sal) return;
+      Modal.open({
+        title: `Edit Salary — ${escapeHtml(sal.employeeName)} (${DateHelper.monthLabel(sal.month)})`,
+        size: 'sm', confirmText: 'Save',
+        content: `
+          <div class="form-group"><label class="form-label">Basic Salary (₹)</label><input type="number" class="form-control" id="esBasic" value="${sal.basicSalary||0}" min="0" oninput="calcSalaryPreview()"></div>
+          <div class="form-group"><label class="form-label">Allowances (₹)</label><input type="number" class="form-control" id="esAllow" value="${sal.allowances||0}" min="0" oninput="calcSalaryPreview()"></div>
+          <div class="form-group"><label class="form-label">Overtime / Extra (₹)</label><input type="number" class="form-control" id="esOT" value="${sal.overtimePay||0}" min="0" oninput="calcSalaryPreview()"></div>
+          <div class="form-group"><label class="form-label">Deductions (₹)</label><input type="number" class="form-control" id="esDed" value="${sal.deductions||0}" min="0" oninput="calcSalaryPreview()"></div>
+          <div class="form-group"><label class="form-label">Net Salary (₹)</label><input type="number" class="form-control" id="esNet" value="${sal.netSalary||0}" readonly style="background:var(--bg-secondary);font-weight:600;color:var(--brand);"></div>
+        `,
+        onConfirm: () => {
+          const basic   = parseFloat(document.getElementById('esBasic').value) || 0;
+          const allow   = parseFloat(document.getElementById('esAllow').value) || 0;
+          const ot      = parseFloat(document.getElementById('esOT').value)    || 0;
+          const ded     = parseFloat(document.getElementById('esDed').value)   || 0;
+          DB.update('salary', id, { basicSalary:basic, allowances:allow, overtimePay:ot, deductions:ded, netSalary: basic+allow+ot-ded });
+          Toast.success('Salary updated!');
+          renderSalary();
+        }
+      });
+    }
+
+    function calcSalaryPreview() {
+      const basic = parseFloat(document.getElementById('esBasic')?.value) || 0;
+      const allow = parseFloat(document.getElementById('esAllow')?.value) || 0;
+      const ot    = parseFloat(document.getElementById('esOT')?.value)    || 0;
+      const ded   = parseFloat(document.getElementById('esDed')?.value)   || 0;
+      const net   = document.getElementById('esNet');
+      if (net) net.value = (basic + allow + ot - ded).toFixed(2);
+    }
+
+    function markSalaryPaid(id) {
+      if (!RBAC.require('hr','edit')) return;
+      DB.update('salary', id, { paymentStatus:'Paid', paidOn: DateHelper.today() });
+      Toast.success('Salary marked as paid.');
+      renderSalary();
+    }
+
+    function downloadPayslip(salId) {
+      const sal = DB.find('salary', salId);
+      if (!sal) return;
+      const emp = DB.find('employees', sal.employeeId);
+      if (!emp) { Toast.error('Employee not found.'); return; }
+      PDFHelper.generatePayslip(sal, emp);
+    }
+
+    function exportSalary() {
+      const month = document.getElementById('salMonth').value;
+      const recs  = DB.get('salary').filter(s => s.month === month);
+      Export.toExcel(recs.map(s => ({
+        'SAL ID': s.seqId, Employee: s.employeeName, Month: s.month,
+        Basic: s.basicSalary, Allowances: s.allowances, Overtime: s.overtimePay,
+        Deductions: s.deductions, 'Net Salary': s.netSalary, Status: s.paymentStatus
+      })), `Salary_${month}`);
+    }
+
+    /* ============================================================
+       TAB 5: EXPENSES
+       ============================================================ */
+    function renderExpenses() {
+      const status = document.getElementById('filterExpStatus').value;
+      const session = Auth.getSession();
+      let exps = DB.get('hr_expenses');
+
+      // Non-admin: see own expenses only
+      if (!RBAC.can('hr','edit')) {
+        const myEmp = DB.get('employees').find(e => e.email === session.email);
+        if (myEmp) exps = exps.filter(e => e.employeeId === myEmp.id);
+      }
+      if (status !== 'all') exps = exps.filter(e => e.status === status);
+      exps = DB.sort(exps, 'date', 'desc');
+
+      document.getElementById('expensesBody').innerHTML = exps.length === 0
+        ? `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No expense claims found</div></div></td></tr>`
+        : exps.map(e => `
+          <tr>
+            <td class="font-medium">${escapeHtml(e.employeeName||'—')}</td>
+            <td><span class="badge badge-gray">${escapeHtml(e.expenseType)}</span></td>
+            <td class="font-medium">${Currency.format(e.amount||0)}</td>
+            <td class="text-sm">${DateHelper.format(e.date,'short')}</td>
+            <td class="text-sm" style="max-width:200px;white-space:normal;">${escapeHtml(e.description||'—')}</td>
+            <td><span class="badge ${LEAVE_STATUS_BADGE[e.status]||'badge-gray'}">${e.status}</span></td>
+            <td>
+              <div class="table-actions">
+                ${e.status === 'Pending' && RBAC.can('hr','edit') ? `
+                  <button class="btn btn-outline-success btn-xs" onclick="actExpense('${e.id}','Approved')">Approve</button>
+                  <button class="btn btn-outline-danger btn-xs" onclick="actExpense('${e.id}','Rejected')">Reject</button>
+                ` : `<span class="text-xs text-muted">${e.approvedBy||'—'}</span>`}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openExpenseForm() {
+      const types = DB.getObject('master_expense_types') || ['Travel','Food','Office Supplies','Accommodation','Client Entertainment','Other'];
+      Modal.open({
+        title: 'Claim Expense', size: 'md', confirmText: 'Submit Claim',
+        content: `
+          <div class="form-group"><label class="form-label">Employee <span class="required">*</span></label>
+            <select class="form-select" id="feEmp">${getEmpOptions()}</select></div>
+          <div class="form-row form-row-2">
+            <div class="form-group"><label class="form-label">Expense Type <span class="required">*</span></label>
+              <select class="form-select" id="feType">${types.map(t=>`<option>${escapeHtml(t)}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label">Date <span class="required">*</span></label>
+              <input type="date" class="form-control" id="feDate" value="${DateHelper.today()}"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Amount (₹) <span class="required">*</span></label>
+            <input type="number" class="form-control" id="feAmt" min="0" placeholder="0.00"></div>
+          <div class="form-group"><label class="form-label">Description</label>
+            <textarea class="form-control" id="feDesc" rows="2" placeholder="Brief description of expense..."></textarea></div>
+        `,
+        onConfirm: () => {
+          const empId = document.getElementById('feEmp').value;
+          const amt   = parseFloat(document.getElementById('feAmt').value);
+          if (!empId) { Toast.warning('Select an employee.'); return; }
+          if (!amt || amt <= 0) { Toast.warning('Valid amount required.'); return; }
+          const emp = DB.find('employees', empId);
+          DB.create('hr_expenses', {
+            employeeId: empId, employeeName: emp?.name||'',
+            expenseType: document.getElementById('feType').value,
+            date: document.getElementById('feDate').value,
+            amount: amt,
+            description: document.getElementById('feDesc').value.trim(),
+            status: 'Pending',
+            createdBy: Auth.getSession()?.userId||''
+          });
+          Toast.success('Expense claim submitted!');
+          renderExpenses();
+        }
+      });
+    }
+
+    function actExpense(id, status) {
+      if (!RBAC.require('hr','edit')) return;
+      const session = Auth.getSession();
+      DB.update('hr_expenses', id, { status, approvedBy: session?.name || '' });
+      Toast.success(`Expense ${status.toLowerCase()}.`);
+      renderExpenses();
+    }
+
+    /* ============================================================
+       TAB 6: EXTRA PAY
+       ============================================================ */
+    function renderExtraPay() {
+      const recs = DB.sort(DB.get('hr_extra_pay'), 'createdAt', 'desc');
+      document.getElementById('extraPayBody').innerHTML = recs.length === 0
+        ? `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No extra pay records</div></div></td></tr>`
+        : recs.map(p => `
+          <tr>
+            <td class="font-medium">${escapeHtml(p.employeeName||'—')}</td>
+            <td class="text-sm">${DateHelper.monthLabel(p.month)}</td>
+            <td class="font-medium text-success">${Currency.format(p.amount||0)}</td>
+            <td class="text-sm" style="max-width:200px;white-space:normal;">${escapeHtml(p.reason||'—')}</td>
+            <td class="text-sm">${escapeHtml(p.addedBy||'—')}</td>
+            <td class="text-sm">${DateHelper.format(p.createdAt,'short')}</td>
+            <td>
+              ${RBAC.can('hr','delete') ? `<button class="btn-icon danger" onclick="deleteExtraPay('${p.id}')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+              </button>` : '—'}
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openExtraPayForm() {
+      if (!RBAC.require('hr','create')) return;
+      const curMonth = DateHelper.currentMonth();
+      Modal.open({
+        title: 'Add Extra Pay / Bonus', size: 'sm', confirmText: 'Add',
+        content: `
+          <div class="form-group"><label class="form-label">Employee <span class="required">*</span></label>
+            <select class="form-select" id="epEmp">${getEmpOptions()}</select></div>
+          <div class="form-group"><label class="form-label">Month <span class="required">*</span></label>
+            <input type="month" class="form-control" id="epMonth" value="${curMonth}"></div>
+          <div class="form-group"><label class="form-label">Amount (₹) <span class="required">*</span></label>
+            <input type="number" class="form-control" id="epAmt" min="0" placeholder="Enter amount"></div>
+          <div class="form-group"><label class="form-label">Reason <span class="required">*</span></label>
+            <input type="text" class="form-control" id="epReason" placeholder="e.g. Performance bonus, Festival bonus..."></div>
+        `,
+        onConfirm: () => {
+          const empId  = document.getElementById('epEmp').value;
+          const amount = parseFloat(document.getElementById('epAmt').value);
+          const reason = document.getElementById('epReason').value.trim();
+          const month  = document.getElementById('epMonth').value;
+          if (!empId)  { Toast.warning('Select employee.'); return; }
+          if (!amount || amount <= 0) { Toast.warning('Valid amount required.'); return; }
+          if (!reason) { Toast.warning('Reason is required.'); return; }
+          const emp = DB.find('employees', empId);
+          DB.create('hr_extra_pay', { employeeId:empId, employeeName:emp?.name||'', month, amount, reason, addedBy: Auth.getSession()?.name||'' });
+          Toast.success('Extra pay added!');
+          renderExtraPay();
+        }
+      });
+    }
+
+    function deleteExtraPay(id) {
+      Modal.confirm({ title:'Delete Extra Pay', message:'Delete this extra pay record?', onConfirm: () => { DB.delete('hr_extra_pay', id); Toast.success('Deleted.'); renderExtraPay(); } });
+    }
+
+    /* ============================================================
+       TAB 7: INTERVIEWS
+       ============================================================ */
+    function renderInterviews() {
+      const status = document.getElementById('filterIntStatus').value;
+      let ints = DB.get('hr_interviews');
+      if (status !== 'all') ints = ints.filter(i => i.status === status);
+      ints = DB.sort(ints, 'interviewDate', 'desc');
+
+      document.getElementById('interviewsBody').innerHTML = ints.length === 0
+        ? `<tr><td colspan="8"><div class="table-empty"><div class="empty-title">No interviews scheduled</div></div></td></tr>`
+        : ints.map(i => {
+            const interviewers = (i.interviewers||[]).map(uid => getUserName(uid)).join(', ');
+            return `<tr>
+              <td class="font-medium">${escapeHtml(i.candidateName)}</td>
+              <td>${escapeHtml(i.position)}</td>
+              <td class="text-sm">${escapeHtml(i.department||'—')}</td>
+              <td class="text-sm">${DateHelper.format(i.interviewDate,'short')} ${i.interviewTime||''}</td>
+              <td><span class="badge badge-gray">${escapeHtml(i.mode||'—')}</span></td>
+              <td class="text-sm">${escapeHtml(interviewers||'—')}</td>
+              <td><span class="badge ${INT_STATUS_BADGE[i.status]||'badge-gray'}">${escapeHtml(i.status)}</span></td>
+              <td>
+                <div class="table-actions">
+                  <button class="btn-icon" onclick="openInterviewForm('${i.id}')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                  </button>
+                  <button class="btn-icon danger" onclick="deleteInterview('${i.id}')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('');
+    }
+
+    function openInterviewForm(id = null) {
+      if (!RBAC.require('hr', id ? 'edit' : 'create')) return;
+      const rec = id ? DB.find('hr_interviews', id) : null;
+      const users = DB.get('users').filter(u => u.status === 'active');
+      const statuses = DB.getObject('master_interview_statuses') || ['Scheduled','Completed','Cancelled','Selected','Rejected','Rescheduled'];
+
+      const html = `
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Candidate Name <span class="required">*</span></label>
+            <input type="text" class="form-control" id="ifCand" value="${escapeHtml(rec?.candidateName||'')}" placeholder="Full name"></div>
+          <div class="form-group"><label class="form-label">Position <span class="required">*</span></label>
+            <input type="text" class="form-control" id="ifPos" value="${escapeHtml(rec?.position||'')}" placeholder="Job title"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Department</label>
+            <input type="text" class="form-control" id="ifDept" value="${escapeHtml(rec?.department||'')}" placeholder="Department"></div>
+          <div class="form-group"><label class="form-label">Mode</label>
+            <select class="form-select" id="ifMode">
+              ${['In-Person','Video Call','Phone Call'].map(m=>`<option ${rec?.mode===m?'selected':''}>${escapeHtml(m)}</option>`).join('')}
+            </select></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="ifDate" value="${rec?.interviewDate||DateHelper.today()}"></div>
+          <div class="form-group"><label class="form-label">Time</label>
+            <input type="time" class="form-control" id="ifTime" value="${rec?.interviewTime||'10:00'}"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Status</label>
+          <select class="form-select" id="ifStatus">
+            ${statuses.map(s=>`<option ${rec?.status===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}
+          </select></div>
+        <div class="form-group"><label class="form-label">Interviewers</label>
+          <div style="border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-2);max-height:120px;overflow-y:auto;">
+            ${users.map(u=>`<label style="display:flex;align-items:center;gap:8px;padding:4px;cursor:pointer;">
+              <input type="checkbox" value="${u.id}" ${(rec?.interviewers||[]).includes(u.id)?'checked':''}>
+              <span>${escapeHtml(u.name)}</span>
+            </label>`).join('')}
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Notes</label>
+          <textarea class="form-control" id="ifNotes" rows="2" placeholder="Interview notes or agenda...">${escapeHtml(rec?.notes||'')}</textarea></div>
+      `;
+
+      Drawer.open(rec ? 'Edit Interview' : 'Schedule Interview', html, {
+        footer: `<button class="btn btn-secondary" onclick="Drawer.close()">Cancel</button><button class="btn btn-primary" id="saveIntBtn">Save</button>`
+      });
+      setTimeout(() => {
+        document.getElementById('saveIntBtn')?.addEventListener('click', () => saveInterview(id));
+      }, 100);
+    }
+
+    function saveInterview(id) {
+      const cand = document.getElementById('ifCand')?.value.trim();
+      const pos  = document.getElementById('ifPos')?.value.trim();
+      const date = document.getElementById('ifDate')?.value;
+      if (!cand) { Toast.warning('Candidate name required.'); return; }
+      if (!pos)  { Toast.warning('Position required.'); return; }
+      if (!date) { Toast.warning('Date required.'); return; }
+
+      const interviewers = Array.from(document.querySelectorAll('#ifMode').closest('.drawer-body')?.querySelectorAll('input[type="checkbox"]:checked') || []).map(cb => cb.value);
+      const data = {
+        candidateName: cand, position: pos,
+        department: document.getElementById('ifDept')?.value.trim()||'',
+        interviewDate: date, interviewTime: document.getElementById('ifTime')?.value||'',
+        mode: document.getElementById('ifMode')?.value||'In-Person',
+        status: document.getElementById('ifStatus')?.value||'Scheduled',
+        interviewers, notes: document.getElementById('ifNotes')?.value.trim()||''
+      };
+
+      if (id) { DB.update('hr_interviews', id, data); Toast.success('Interview updated.'); }
+      else { data.seqId = generateSequentialId('INT','hr_interviews'); DB.create('hr_interviews', data); Toast.success('Interview scheduled.'); }
+      Drawer.close();
+      renderInterviews();
+    }
+
+    function deleteInterview(id) {
+      if (!RBAC.require('hr','delete')) return;
+      Modal.confirm({ title:'Delete Interview', message:'Delete this interview record?', onConfirm: () => { DB.delete('hr_interviews',id); Toast.success('Deleted.'); renderInterviews(); } });
+    }
+
+    /* ============================================================
+       TAB 8: HOLIDAYS
+       ============================================================ */
+    function renderHolidays() {
+      const hols = DB.sort(DB.get('holidays'), 'date', 'asc');
+      document.getElementById('holidaysBody').innerHTML = hols.length === 0
+        ? `<tr><td colspan="6"><div class="table-empty"><div class="empty-title">No holidays defined</div><div class="empty-desc">Add public holidays to use in leave day calculations.</div></div></td></tr>`
+        : hols.map((h, i) => `
+          <tr>
+            <td class="text-muted text-sm">${i+1}</td>
+            <td class="font-medium">${escapeHtml(h.name)}</td>
+            <td>${DateHelper.format(h.date,'short')}</td>
+            <td class="text-sm">${DAYS_OF_WEEK[new Date(h.date).getDay()]||'—'}</td>
+            <td><span class="badge badge-gray">${escapeHtml(h.type||'Public')}</span></td>
+            <td>
+              <button class="btn-icon danger" onclick="deleteHoliday('${h.id}')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openHolidayForm() {
+      if (!RBAC.require('hr','create')) return;
+      Modal.open({
+        title: 'Add Holiday', size: 'sm', confirmText: 'Add',
+        content: `
+          <div class="form-group"><label class="form-label">Holiday Name <span class="required">*</span></label>
+            <input type="text" class="form-control" id="fhName" placeholder="e.g. Republic Day"></div>
+          <div class="form-group"><label class="form-label">Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="fhDate"></div>
+          <div class="form-group"><label class="form-label">Type</label>
+            <select class="form-select" id="fhType"><option>Public</option><option>Optional</option><option>Restricted</option></select></div>
+        `,
+        onConfirm: () => {
+          const name = document.getElementById('fhName').value.trim();
+          const date = document.getElementById('fhDate').value;
+          if (!name) { Toast.warning('Holiday name required.'); return; }
+          if (!date) { Toast.warning('Date required.'); return; }
+          DB.create('holidays', { name, date, type: document.getElementById('fhType').value });
+          Toast.success('Holiday added!');
+          renderHolidays();
+        }
+      });
+    }
+
+    function deleteHoliday(id) {
+      if (!RBAC.require('hr','delete')) return;
+      Modal.confirm({ title:'Delete Holiday', message:'Remove this holiday?', onConfirm: () => { DB.delete('holidays',id); Toast.success('Holiday removed.'); renderHolidays(); } });
+    }
+
+    /* ============================================================
+       TAB 9: FORM 16
+       ============================================================ */
+    function renderForm16() {
+      const recs = DB.sort(DB.get('hr_form16'), 'createdAt', 'desc');
+      document.getElementById('form16Body').innerHTML = recs.length === 0
+        ? `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No Form 16 requests</div></div></td></tr>`
+        : recs.map(r => `
+          <tr>
+            <td class="font-medium">${escapeHtml(r.employeeName||'—')}</td>
+            <td>${escapeHtml(r.financialYear)}</td>
+            <td>${Currency.format(r.grossSalary||0)}</td>
+            <td>${Currency.format(r.taxDeducted||0)}</td>
+            <td><span class="badge ${r.status==='Issued'?'badge-green':r.status==='Generated'?'badge-blue':'badge-orange'}">${r.status}</span></td>
+            <td class="text-sm">${DateHelper.format(r.createdAt,'short')}</td>
+            <td>
+              <div class="table-actions">
+                ${r.status === 'Requested' && RBAC.can('hr','edit') ? `<button class="btn btn-outline-primary btn-xs" onclick="generateForm16('${r.id}')">Generate</button>` : ''}
+                ${r.status === 'Generated' && RBAC.can('hr','edit') ? `<button class="btn btn-outline-success btn-xs" onclick="issueForm16('${r.id}')">Mark Issued</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function openForm16Request() {
+      const fy = getFinancialYear();
+      Modal.open({
+        title: 'Request Form 16', size: 'sm', confirmText: 'Submit Request',
+        content: `
+          <div class="form-group"><label class="form-label">Employee <span class="required">*</span></label>
+            <select class="form-select" id="f16Emp">${getEmpOptions()}</select></div>
+          <div class="form-group"><label class="form-label">Financial Year</label>
+            <input type="text" class="form-control" id="f16FY" value="${fy}" placeholder="e.g. 2025-26"></div>
+        `,
+        onConfirm: () => {
+          const empId = document.getElementById('f16Emp').value;
+          const fy    = document.getElementById('f16FY').value.trim();
+          if (!empId) { Toast.warning('Select employee.'); return; }
+          const emp = DB.find('employees', empId);
+          DB.create('hr_form16', { employeeId:empId, employeeName:emp?.name||'', financialYear:fy, grossSalary:0, taxDeducted:0, status:'Requested', requestedOn: DateHelper.today() });
+          Toast.success('Form 16 request submitted.');
+          renderForm16();
+        }
+      });
+    }
+
+    function generateForm16(id) {
+      if (!RBAC.require('hr','edit')) return;
+      const rec = DB.find('hr_form16', id);
+      if (!rec) return;
+      // Compute gross salary from salary records for the FY
+      const [startY] = rec.financialYear.split('-');
+      const months = [];
+      for (let m = 4; m <= 12; m++) months.push(`${startY}-${String(m).padStart(2,'0')}`);
+      for (let m = 1; m <= 3; m++)  months.push(`${parseInt(startY)+1}-${String(m).padStart(2,'0')}`);
+
+      const gross = DB.get('salary')
+        .filter(s => s.employeeId === rec.employeeId && months.includes(s.month) && s.paymentStatus === 'Paid')
+        .reduce((s, sal) => s + (sal.netSalary || 0), 0);
+
+      const tds = Math.round(Math.max(0, gross - 250000) * 0.05); // simplified TDS
+      DB.update('hr_form16', id, { grossSalary: gross, taxDeducted: tds, status:'Generated', generatedOn: DateHelper.today() });
+      Toast.success('Form 16 generated!');
+      renderForm16();
+    }
+
+    function issueForm16(id) {
+      if (!RBAC.require('hr','edit')) return;
+      DB.update('hr_form16', id, { status:'Issued', issuedOn: DateHelper.today() });
+      Toast.success('Form 16 marked as issued.');
+      renderForm16();
+    }
+
+    function getFinancialYear() {
+      const d = new Date();
+      const y = d.getFullYear();
+      return d.getMonth() >= 3 ? `${y}-${String(y+1).slice(-2)}` : `${y-1}-${String(y).slice(-2)}`;
+    }
+
+    /* ============================================================
+       TAB 10: LOGIN HISTORY
+       ============================================================ */
+    function renderLoginHistory() {
+      const history = DB.sort(DB.get('login_history'), 'loginTime', 'desc').slice(0, 50);
+      document.getElementById('loginHistoryBody').innerHTML = history.length === 0
+        ? `<tr><td colspan="6"><div class="table-empty"><div class="empty-title">No login history</div></div></td></tr>`
+        : history.map(h => {
+            let duration = '—';
+            if (h.loginTime && h.logoutTime) {
+              const diff = new Date(h.logoutTime) - new Date(h.loginTime);
+              const hrs  = Math.floor(diff / 3600000);
+              const mins = Math.floor((diff % 3600000) / 60000);
+              duration = `${hrs}h ${mins}m`;
+            }
+            return `<tr>
+              <td class="font-medium">${escapeHtml(h.userName||'—')}</td>
+              <td><span class="badge badge-gray">${escapeHtml(h.role||'—')}</span></td>
+              <td class="text-sm">${DateHelper.format(h.loginTime,'datetime')}</td>
+              <td class="text-sm">${h.logoutTime ? DateHelper.format(h.logoutTime,'datetime') : '<span class="badge badge-green">Active</span>'}</td>
+              <td class="text-sm text-muted">${duration}</td>
+              <td class="text-xs text-muted" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(h.device||'')}">${escapeHtml((h.device||'').substring(0,50))}</td>
+            </tr>`;
+          }).join('');
+    }
+
+    /* ============================================================
+       TAB 11: FILES
+       ============================================================ */
+    function handleHRFileUpload() {
+      const input = document.createElement('input');
+      input.type = 'file'; input.multiple = true;
+      input.onchange = (e) => {
+        Array.from(e.target.files).forEach(f =>
+          DB.create('module_files', { module:'hr', name:f.name, size:f.size, type:f.type||'—', uploadedBy: Auth.getUserName() })
+        );
+        Toast.success(`${e.target.files.length} file(s) uploaded!`);
+        renderHRFiles();
+      };
+      input.click();
+    }
+
+    function renderHRFiles() {
+      const files = DB.get('module_files').filter(f => f.module === 'hr');
+      const container = document.getElementById('filesList');
+      const empty     = document.getElementById('filesEmpty');
+      if (!container || !empty) return;
+
+      if (files.length === 0) { empty.style.display = ''; container.style.display = 'none'; return; }
+      empty.style.display = 'none'; container.style.display = '';
+
+      container.innerHTML = `
+        <div class="overflow-x-auto"><table class="data-table"><thead>
+          <tr><th>File Name</th><th>Type</th><th>Size</th><th>Uploaded By</th><th>Date</th><th>Actions</th></tr>
+        </thead><tbody>
+          ${files.map(f => `<tr>
+            <td class="font-medium">${escapeHtml(f.name)}</td>
+            <td class="text-sm">${escapeHtml(f.type||'—')}</td>
+            <td class="text-sm">${f.size?(f.size/1024).toFixed(1)+' KB':'—'}</td>
+            <td class="text-sm">${escapeHtml(f.uploadedBy||'—')}</td>
+            <td class="text-sm">${DateHelper.format(f.createdAt,'short')}</td>
+            <td><button class="btn btn-ghost btn-xs text-danger" onclick="removeHRFile('${f.id}')">Remove</button></td>
+          </tr>`).join('')}
+        </tbody></table></div>
+      `;
+    }
+
+    function removeHRFile(id) {
+      Modal.confirm({ title:'Remove File', message:'Remove this file?', onConfirm:()=>{ DB.delete('module_files',id); Toast.success('File removed.'); renderHRFiles(); } });
+    }
+  </script>
+</body>
+</html>

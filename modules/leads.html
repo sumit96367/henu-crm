@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Leads Management - Create, view, and manage leads.">
+  <title>Leads | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+<body>
+  <div id="sidebar"></div>
+  <div id="topbar"></div>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Leads Management</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Leads</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" id="btnCreateLead" data-rbac="leads:create">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create New Lead
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-nav" id="leadTabs">
+      <button class="tab-btn active" data-tab="view">View Leads</button>
+      <button class="tab-btn" data-tab="summary">Leads Summary</button>
+      <button class="tab-btn" data-tab="assign-report">Assign Report</button>
+      <button class="tab-btn" data-tab="files">File Manager</button>
+    </div>
+
+    <!-- Tab: View Leads -->
+    <div class="tab-content active" id="tab-view">
+      <!-- Toolbar -->
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="leadSearch" placeholder="Search leads...">
+            </div>
+            <select class="form-select" id="filterStatus" style="width: 150px;">
+              <option value="all">All Status</option>
+              <option value="New">New</option>
+              <option value="Follow-Up">Follow-Up</option>
+              <option value="Closed">Closed</option>
+              <option value="Not Interested">Not Interested</option>
+              <option value="Suspect">Suspect</option>
+              <option value="Prospect">Prospect</option>
+            </select>
+            <select class="form-select" id="filterAssigned" style="width: 160px;">
+              <option value="all">All Assigned</option>
+            </select>
+          </div>
+          <div class="table-toolbar-right">
+            <button class="btn btn-outline-secondary btn-sm" id="exportLeads" data-rbac="leads:export">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export
+            </button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+          <table class="data-table" id="leadsTable">
+            <thead>
+              <tr>
+                <th data-sort="seqId" style="width:70px;">#</th>
+                <th data-sort="name">Lead Name</th>
+                <th data-sort="phone">Phone</th>
+                <th data-sort="email">Email</th>
+                <th data-sort="source">Source</th>
+                <th data-sort="status">Status</th>
+                <th data-sort="assignedTo">Assigned To</th>
+                <th data-sort="followUpDate">Follow-up</th>
+                <th style="width: 100px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="leadsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="leadsPagination"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Leads Summary -->
+    <div class="tab-content" id="tab-summary">
+      <div class="grid grid-cols-4 mb-6" id="summaryCards"></div>
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table" id="summaryTable">
+            <thead>
+              <tr><th>Status</th><th>Count</th><th>Percentage</th></tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Assign Report -->
+    <div class="tab-content" id="tab-assign-report">
+      <div class="table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table" id="assignReportTable">
+            <thead>
+              <tr><th>Assigned To</th><th>Total Leads</th><th>New</th><th>Follow-Up</th><th>Closed</th><th>Not Interested</th><th>Suspect</th><th>Prospect</th></tr>
+            </thead>
+            <tbody id="assignReportBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: File Manager -->
+    <div class="tab-content" id="tab-files">
+      <div class="card">
+        <div class="card-header">
+          <h4>Lead Files</h4>
+          <button class="btn btn-primary btn-sm" id="uploadFileBtn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload File
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="empty-state" id="filesEmpty">
+            <div class="empty-illustration">
+              <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+            </div>
+            <h3 class="empty-title">No files uploaded</h3>
+            <p class="empty-desc">Upload files related to leads for easy access and management.</p>
+            <button class="btn btn-primary" onclick="document.getElementById('uploadFileBtn').click()">Upload First File</button>
+          </div>
+          <div id="filesList" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+
+  <script>
+    /* ============================================================
+       LEADS MODULE — Complete, bug-fixed logic
+       ============================================================ */
+
+    let currentPage = 1;
+    const perPage = 10;
+    let filteredLeads = [];
+    let sortField = null;
+    let sortDirection = 'asc';
+
+    const statusBadgeMap = {
+      'New': 'badge-blue',
+      'Follow-Up': 'badge-orange',
+      'Closed': 'badge-green',
+      'Not Interested': 'badge-red',
+      'Suspect': 'badge-purple',
+      'Prospect': 'badge-teal'
+    };
+
+    /* ---- Helper: get user name by ID ---- */
+    function getUserName(id) {
+      if (!id) return '—';
+      const users = DB.get('users');
+      const u = users.find(u => u.id === id);
+      return u ? u.name : '—';
+    }
+
+    /* ---- DOMContentLoaded ---- */
+    document.addEventListener('DOMContentLoaded', () => {
+
+      // Populate the "Assigned To" filter dropdown from active users
+      populateAssignedFilter();
+
+      // Tab system
+      Tabs.init('leadTabs', onTabChange);
+
+      // Search & filter — reset to page 1 on any change
+      document.getElementById('leadSearch').addEventListener('input', debounce(() => {
+        currentPage = 1;
+        renderLeads();
+      }, 300));
+
+      document.getElementById('filterStatus').addEventListener('change', () => {
+        currentPage = 1;
+        renderLeads();
+      });
+
+      document.getElementById('filterAssigned').addEventListener('change', () => {
+        currentPage = 1;
+        renderLeads();
+      });
+
+      // Create lead button
+      document.getElementById('btnCreateLead').addEventListener('click', () => openLeadForm());
+
+      // Export button
+      document.getElementById('exportLeads').addEventListener('click', exportLeads);
+
+      // File upload button
+      document.getElementById('uploadFileBtn').addEventListener('click', handleFileUpload);
+
+      // Hash-based routing (e.g. leads.html#create, leads.html#my-leads)
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+
+      // RBAC visibility
+      RBAC.hideIfCannot('leads', 'create', '#btnCreateLead');
+      RBAC.hideIfCannot('leads', 'export', '#exportLeads');
+
+      // Initial render
+      renderLeads();
+    });
+
+    /* ---- Populate the Assigned To filter dropdown ---- */
+    function populateAssignedFilter() {
+      const users = DB.get('users');
+      const filterAssigned = document.getElementById('filterAssigned');
+      // Clear existing options except the first "All Assigned"
+      while (filterAssigned.options.length > 1) {
+        filterAssigned.remove(1);
+      }
+      users.filter(u => u.status === 'active').forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.name;
+        filterAssigned.appendChild(opt);
+      });
+    }
+
+    /* ---- Hash routing ---- */
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create') {
+        openLeadForm();
+      } else if (hash === 'summary' || hash === 'assign-report' || hash === 'files') {
+        document.querySelector(`.tab-btn[data-tab="${hash}"]`)?.click();
+      } else if (hash === 'my-leads') {
+        document.querySelector('.tab-btn[data-tab="view"]')?.click();
+        setTimeout(() => {
+          const session = Auth.getSession();
+          if (session && session.userId) {
+            const filterAssigned = document.getElementById('filterAssigned');
+            if (filterAssigned) {
+              filterAssigned.value = session.userId;
+              currentPage = 1;
+              renderLeads();
+            }
+          }
+        }, 150);
+      }
+    }
+
+    /* ---- Tab change callback ---- */
+    function onTabChange(tab) {
+      if (tab === 'summary') renderSummary();
+      else if (tab === 'assign-report') renderAssignReport();
+      else if (tab === 'files') renderFiles();
+      else if (tab === 'view') renderLeads();
+    }
+
+    /* ============================================================
+       RENDER LEADS TABLE
+       ============================================================ */
+    function renderLeads() {
+      const search = document.getElementById('leadSearch').value.trim().toLowerCase();
+      const status = document.getElementById('filterStatus').value;
+      const assigned = document.getElementById('filterAssigned').value;
+
+      // Fetch fresh data from storage
+      let leads = DB.get('leads');
+
+      // Apply search
+      if (search) {
+        leads = leads.filter(l =>
+          [l.name, l.email, l.phone, l.company, l.seqId].some(f =>
+            f && String(f).toLowerCase().includes(search)
+          )
+        );
+      }
+
+      // Apply status filter
+      if (status !== 'all') {
+        leads = leads.filter(l => l.status === status);
+      }
+
+      // Apply assigned filter
+      if (assigned !== 'all') {
+        leads = leads.filter(l => l.assignedTo === assigned);
+      }
+
+      // Apply sort if active
+      if (sortField) {
+        leads = DB.sort(leads, sortField, sortDirection);
+      }
+
+      // Store filtered (and sorted) leads for export
+      filteredLeads = leads;
+
+      // Clamp currentPage to valid range
+      const totalPages = Math.max(1, Math.ceil(leads.length / perPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      // Paginate on the already-filtered data
+      const paged = DB.paginate('leads', currentPage, perPage, leads);
+
+      const tbody = document.getElementById('leadsTableBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="table-empty"><div class="empty-icon"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="empty-title">No leads found</div><div class="empty-desc">Try adjusting your filters or create a new lead.</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(l => `
+          <tr class="clickable" onclick="viewLead('${l.id}')">
+            <td class="text-muted text-sm">${l.seqId || '—'}</td>
+            <td><div class="font-medium">${escapeHtml(l.name)}</div><div class="text-xs text-muted">${escapeHtml(l.company || '')}</div></td>
+            <td>${escapeHtml(l.phone || '—')}</td>
+            <td class="text-sm">${escapeHtml(l.email || '—')}</td>
+            <td class="text-sm">${escapeHtml(l.source || '—')}</td>
+            <td><span class="badge ${statusBadgeMap[l.status] || 'badge-gray'}">${escapeHtml(l.status || '—')}</span></td>
+            <td class="text-sm">${escapeHtml(getUserName(l.assignedTo))}</td>
+            <td class="text-sm ${l.followUpDate && DateHelper.isPast(l.followUpDate) && l.status !== 'Closed' ? 'text-danger font-medium' : ''}">${DateHelper.format(l.followUpDate, 'short')}</td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon" title="View" onclick="viewLead('${l.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button class="btn-icon leads-edit-btn" title="Edit" onclick="openLeadForm('${l.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+                <button class="btn-icon danger leads-delete-btn" title="Delete" onclick="deleteLead('${l.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Render pagination
+      PaginationUI.render('leadsPagination', paged, (p) => {
+        currentPage = p;
+        renderLeads();
+      });
+
+      // Initialize sortable table headers
+      initTableSort();
+
+      // Apply RBAC on action buttons
+      if (!RBAC.can('leads', 'edit')) {
+        document.querySelectorAll('.leads-edit-btn').forEach(el => el.style.display = 'none');
+      }
+      if (!RBAC.can('leads', 'delete')) {
+        document.querySelectorAll('.leads-delete-btn').forEach(el => el.style.display = 'none');
+      }
+    }
+
+    /* ---- Table Sort (custom, no TableSort utility to avoid re-fetch issue) ---- */
+    function initTableSort() {
+      const table = document.getElementById('leadsTable');
+      if (!table) return;
+
+      // Remove old listeners by cloning headers
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        const newTh = th.cloneNode(true);
+        th.parentNode.replaceChild(newTh, th);
+
+        const field = newTh.dataset.sort;
+
+        // Show sort indicator
+        newTh.classList.remove('sorted', 'sort-asc', 'sort-desc');
+        if (sortField === field) {
+          newTh.classList.add('sorted', `sort-${sortDirection}`);
+        }
+
+        newTh.style.cursor = 'pointer';
+        newTh.addEventListener('click', () => {
+          if (sortField === field) {
+            sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+          } else {
+            sortField = field;
+            sortDirection = 'asc';
+          }
+          currentPage = 1;
+          renderLeads();
+        });
+      });
+    }
+
+    /* ---- Escape HTML to prevent XSS ---- */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* ============================================================
+       CREATE / EDIT LEAD FORM
+       ============================================================ */
+    function openLeadForm(id = null) {
+      const lead = id ? DB.find('leads', id) : null;
+      const title = lead ? 'Edit Lead' : 'Create New Lead';
+
+      const users = DB.get('users');
+      const userOptions = users
+        .filter(u => u.status === 'active')
+        .map(u => `<option value="${u.id}" ${lead && lead.assignedTo === u.id ? 'selected' : ''}>${escapeHtml(u.name)}</option>`)
+        .join('');
+
+      const sources = DB.getObject('master_lead_sources') || ['IndiaMart', 'Website', 'Referral', 'Cold Call', 'LinkedIn', 'Trade Show', 'Google Ads'];
+      const sourceOptions = sources.map(s => `<option value="${escapeHtml(s)}" ${lead && lead.source === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+
+      const statuses = DB.getObject('master_lead_statuses') || ['New', 'Follow-Up', 'Closed', 'Not Interested', 'Suspect', 'Prospect'];
+      const statusOptions = statuses.map(s => `<option value="${escapeHtml(s)}" ${lead && lead.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+
+      const followUpValue = lead && lead.followUpDate ? DateHelper.format(lead.followUpDate, 'input') : '';
+
+      const html = `
+        <form id="leadFormInner" autocomplete="off">
+          <div class="form-row form-row-2">
+            <div class="form-group">
+              <label class="form-label">Lead Name <span class="required">*</span></label>
+              <input type="text" class="form-control" id="fLeadName" value="${escapeHtml(lead?.name || '')}" required placeholder="Enter lead name">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone <span class="required">*</span></label>
+              <input type="tel" class="form-control" id="fLeadPhone" value="${escapeHtml(lead?.phone || '')}" required placeholder="10-digit mobile number">
+            </div>
+          </div>
+          <div class="form-row form-row-2">
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-control" id="fLeadEmail" value="${escapeHtml(lead?.email || '')}" placeholder="email@example.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Company</label>
+              <input type="text" class="form-control" id="fLeadCompany" value="${escapeHtml(lead?.company || '')}" placeholder="Company name">
+            </div>
+          </div>
+          <div class="form-row form-row-2">
+            <div class="form-group">
+              <label class="form-label">Source</label>
+              <select class="form-select" id="fLeadSource">
+                <option value="">Select Source</option>
+                ${sourceOptions}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Product Interest</label>
+              <input type="text" class="form-control" id="fLeadProduct" value="${escapeHtml(lead?.product || '')}" placeholder="Product or service interested in">
+            </div>
+          </div>
+          <div class="form-row form-row-2">
+            <div class="form-group">
+              <label class="form-label">Assigned To</label>
+              <select class="form-select" id="fLeadAssigned">
+                <option value="">Select User</option>
+                ${userOptions}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Follow-up Date</label>
+              <input type="date" class="form-control" id="fLeadFollowUp" value="${escapeHtml(followUpValue)}">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-select" id="fLeadStatus">
+              ${statusOptions}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notes / Remarks</label>
+            <textarea class="form-control" id="fLeadNotes" rows="3" placeholder="Add any relevant notes...">${escapeHtml(lead?.notes || '')}</textarea>
+          </div>
+        </form>
+      `;
+
+      Drawer.open(title, html, {
+        footer: `<button class="btn btn-secondary" onclick="Drawer.close()">Cancel</button><button class="btn btn-primary" id="saveLeadBtn">Save Lead</button>`
+      });
+
+      // Attach save handler after drawer is in DOM
+      setTimeout(() => {
+        const saveBtn = document.getElementById('saveLeadBtn');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', () => saveLead(id));
+        }
+      }, 100);
+    }
+
+    /* ============================================================
+       SAVE LEAD (Create or Update)
+       ============================================================ */
+    function saveLead(id) {
+      const name = document.getElementById('fLeadName')?.value.trim();
+      const phone = document.getElementById('fLeadPhone')?.value.trim();
+      const email = document.getElementById('fLeadEmail')?.value.trim();
+
+      // Validation
+      if (!name) {
+        Toast.warning('Lead name is required.');
+        document.getElementById('fLeadName')?.focus();
+        return;
+      }
+      if (!phone) {
+        Toast.warning('Phone number is required.');
+        document.getElementById('fLeadPhone')?.focus();
+        return;
+      }
+      if (!Validate.phone(phone)) {
+        Toast.warning('Please enter a valid 10-digit phone number.');
+        document.getElementById('fLeadPhone')?.focus();
+        return;
+      }
+      if (email && !Validate.email(email)) {
+        Toast.warning('Please enter a valid email address.');
+        document.getElementById('fLeadEmail')?.focus();
+        return;
+      }
+
+      const session = Auth.getSession();
+      const data = {
+        name,
+        phone,
+        email,
+        company: document.getElementById('fLeadCompany')?.value.trim() || '',
+        source: document.getElementById('fLeadSource')?.value || '',
+        product: document.getElementById('fLeadProduct')?.value.trim() || '',
+        assignedTo: document.getElementById('fLeadAssigned')?.value || '',
+        assignedBy: session?.userId || '',
+        followUpDate: document.getElementById('fLeadFollowUp')?.value || null,
+        status: document.getElementById('fLeadStatus')?.value || 'New',
+        notes: document.getElementById('fLeadNotes')?.value.trim() || '',
+        createdBy: session?.userId || ''
+      };
+
+      if (id) {
+        // Update existing lead
+        DB.update('leads', id, data);
+        Toast.success('Lead updated successfully!');
+      } else {
+        // Create new lead with sequential ID
+        data.seqId = generateSequentialId('LD', 'leads');
+        DB.create('leads', data);
+        Toast.success('Lead created successfully!');
+        currentPage = 1; // Go to first page to show the new lead
+      }
+
+      Drawer.close();
+      renderLeads();
+    }
+
+    /* ============================================================
+       VIEW LEAD DETAIL (Modal)
+       ============================================================ */
+    function viewLead(id) {
+      const l = DB.find('leads', id);
+      if (!l) {
+        Toast.error('Lead not found.');
+        return;
+      }
+
+      const isOverdue = l.followUpDate && DateHelper.isPast(l.followUpDate) && l.status !== 'Closed';
+      const followUpClass = isOverdue ? 'text-danger font-medium' : '';
+
+      Modal.open({
+        title: `${escapeHtml(l.seqId || '')} — ${escapeHtml(l.name)}`,
+        size: 'lg',
+        showFooter: false,
+        content: `
+          <div class="grid grid-cols-2" style="gap: var(--space-4);">
+            <div class="form-group"><label class="form-label text-muted">Company</label><div>${escapeHtml(l.company || '—')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Phone</label><div>${escapeHtml(l.phone)}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Email</label><div>${escapeHtml(l.email || '—')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Source</label><div>${escapeHtml(l.source || '—')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Status</label><div><span class="badge ${statusBadgeMap[l.status] || 'badge-gray'}">${escapeHtml(l.status || '—')}</span></div></div>
+            <div class="form-group"><label class="form-label text-muted">Product Interest</label><div>${escapeHtml(l.product || '—')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Assigned To</label><div>${escapeHtml(getUserName(l.assignedTo))}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Follow-up Date</label><div class="${followUpClass}">${DateHelper.format(l.followUpDate, 'short')}${isOverdue ? ' <span style="font-size:11px;">(Overdue)</span>' : ''}</div></div>
+            <div class="form-group" style="grid-column: span 2;"><label class="form-label text-muted">Notes</label><div style="white-space:pre-wrap;">${escapeHtml(l.notes || '—')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Created</label><div>${DateHelper.format(l.createdAt, 'datetime')}</div></div>
+            <div class="form-group"><label class="form-label text-muted">Last Updated</label><div>${DateHelper.format(l.updatedAt, 'datetime')}</div></div>
+          </div>
+          <div style="margin-top: var(--space-4); display: flex; gap: var(--space-2); justify-content: flex-end;">
+            <button class="btn btn-secondary" onclick="Modal.close(); openLeadForm('${escapeHtml(l.id)}')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              Edit Lead
+            </button>
+          </div>
+        `
+      });
+    }
+
+    /* ============================================================
+       DELETE LEAD
+       ============================================================ */
+    function deleteLead(id) {
+      const lead = DB.find('leads', id);
+      if (!lead) return;
+
+      Modal.confirm({
+        title: 'Delete Lead',
+        message: `Are you sure you want to delete "${escapeHtml(lead.name)}"? This cannot be undone.`,
+        confirmText: 'Delete',
+        onConfirm: () => {
+          const deleted = DB.delete('leads', id);
+          if (deleted) {
+            Toast.success('Lead deleted successfully.');
+            // Adjust page if last item on current page is deleted
+            const remaining = DB.get('leads');
+            const totalPages = Math.max(1, Math.ceil(remaining.length / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+            renderLeads();
+          } else {
+            Toast.error('Failed to delete lead.');
+          }
+        }
+      });
+    }
+
+    /* ============================================================
+       EXPORT LEADS
+       ============================================================ */
+    function exportLeads() {
+      if (filteredLeads.length === 0) {
+        Toast.warning('No leads to export. Adjust filters and try again.');
+        return;
+      }
+      const data = filteredLeads.map(l => ({
+        'ID': l.seqId || '',
+        'Lead Name': l.name,
+        'Phone': l.phone,
+        'Email': l.email || '',
+        'Company': l.company || '',
+        'Source': l.source || '',
+        'Product Interest': l.product || '',
+        'Status': l.status,
+        'Assigned To': getUserName(l.assignedTo),
+        'Follow Up Date': DateHelper.format(l.followUpDate, 'short'),
+        'Notes': l.notes || '',
+        'Created': DateHelper.format(l.createdAt, 'short'),
+        'Last Updated': DateHelper.format(l.updatedAt, 'short')
+      }));
+      Export.toExcel(data, 'Leads_Export_' + DateHelper.today());
+      Toast.success(`${data.length} lead(s) exported successfully!`);
+    }
+
+    /* ============================================================
+       LEADS SUMMARY TAB
+       ============================================================ */
+    function renderSummary() {
+      const leads = DB.get('leads');
+      const statuses = ['New', 'Follow-Up', 'Closed', 'Not Interested', 'Suspect', 'Prospect'];
+      const counts = {};
+      statuses.forEach(s => {
+        counts[s] = leads.filter(l => l.status === s).length;
+      });
+
+      const colors = {
+        'New': '#3B82F6',
+        'Follow-Up': '#F59E0B',
+        'Closed': '#10B981',
+        'Not Interested': '#EF4444',
+        'Suspect': '#8B5CF6',
+        'Prospect': '#14B8A6'
+      };
+      const bgColors = {
+        'New': '#DBEAFE',
+        'Follow-Up': '#FEF3C7',
+        'Closed': '#D1FAE5',
+        'Not Interested': '#FEE2E2',
+        'Suspect': '#EDE9FE',
+        'Prospect': '#CCFBF1'
+      };
+
+      // Summary stat cards
+      document.getElementById('summaryCards').innerHTML = statuses.map(s => `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:${bgColors[s]};color:${colors[s]};">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">${s}</div>
+            <div class="stat-value">${counts[s]}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // Summary table
+      document.getElementById('summaryTableBody').innerHTML = statuses.map(s => {
+        const pct = leads.length > 0 ? ((counts[s] / leads.length) * 100).toFixed(1) : '0.0';
+        return `<tr>
+          <td><span class="badge ${statusBadgeMap[s]}">${s}</span></td>
+          <td class="font-medium">${counts[s]}</td>
+          <td>
+            <div class="flex items-center gap-3">
+              <div class="progress" style="width:120px;">
+                <div class="progress-bar" style="width:${pct}%;background:${colors[s]}"></div>
+              </div>
+              <span class="text-sm text-muted">${pct}%</span>
+            </div>
+          </td>
+        </tr>`;
+      }).join('') + `<tr style="border-top:2px solid var(--border);font-weight:600;"><td>Total</td><td>${leads.length}</td><td>100%</td></tr>`;
+    }
+
+    /* ============================================================
+       ASSIGN REPORT TAB
+       ============================================================ */
+    function renderAssignReport() {
+      const leads = DB.get('leads');
+      const users = DB.get('users');
+      const statuses = ['New', 'Follow-Up', 'Closed', 'Not Interested', 'Suspect', 'Prospect'];
+
+      // Build grouped report keyed by user ID (not name, to avoid collisions)
+      const grouped = {};
+
+      leads.forEach(l => {
+        const userId = l.assignedTo || '__unassigned__';
+        if (!grouped[userId]) {
+          grouped[userId] = { name: getUserName(l.assignedTo), total: 0 };
+          statuses.forEach(s => grouped[userId][s] = 0);
+        }
+        grouped[userId].total++;
+        if (grouped[userId][l.status] !== undefined) {
+          grouped[userId][l.status]++;
+        }
+      });
+
+      if (Object.keys(grouped).length === 0) {
+        document.getElementById('assignReportBody').innerHTML = `<tr><td colspan="8"><div class="table-empty"><div class="empty-title">No leads to report</div></div></td></tr>`;
+        return;
+      }
+
+      // Sort by total descending
+      const sorted = Object.values(grouped).sort((a, b) => b.total - a.total);
+
+      document.getElementById('assignReportBody').innerHTML = sorted.map(data => `
+        <tr>
+          <td class="font-medium">${escapeHtml(data.name)}</td>
+          <td class="font-semibold">${data.total}</td>
+          <td>${data['New']}</td>
+          <td>${data['Follow-Up']}</td>
+          <td>${data['Closed']}</td>
+          <td>${data['Not Interested']}</td>
+          <td>${data['Suspect']}</td>
+          <td>${data['Prospect']}</td>
+        </tr>
+      `).join('');
+    }
+
+    /* ============================================================
+       FILE MANAGER TAB
+       ============================================================ */
+    function handleFileUpload() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true;
+      input.onchange = (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+        const session = Auth.getSession();
+        files.forEach(f => {
+          DB.create('lead_files', {
+            name: f.name,
+            size: f.size,
+            type: f.type || 'Unknown',
+            uploadedBy: session?.name || session?.userId || 'Unknown'
+          });
+        });
+        Toast.success(`${files.length} file(s) uploaded successfully!`);
+        renderFiles();
+      };
+      input.click();
+    }
+
+    function renderFiles() {
+      const files = DB.get('lead_files');
+      const container = document.getElementById('filesList');
+      const empty = document.getElementById('filesEmpty');
+
+      if (!container || !empty) return;
+
+      if (files.length === 0) {
+        empty.style.display = '';
+        container.style.display = 'none';
+        return;
+      }
+
+      empty.style.display = 'none';
+      container.style.display = '';
+
+      container.innerHTML = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>File Name</th>
+              <th>Type</th>
+              <th>Size</th>
+              <th>Uploaded By</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${files.map(f => `
+              <tr>
+                <td class="font-medium">${escapeHtml(f.name)}</td>
+                <td class="text-sm">${escapeHtml(f.type || '—')}</td>
+                <td class="text-sm">${f.size ? (f.size / 1024).toFixed(1) + ' KB' : '—'}</td>
+                <td class="text-sm">${escapeHtml(f.uploadedBy || '—')}</td>
+                <td class="text-sm">${DateHelper.format(f.createdAt, 'short')}</td>
+                <td>
+                  <button class="btn btn-ghost btn-xs text-danger" onclick="removeFile('${f.id}')">Remove</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function removeFile(id) {
+      Modal.confirm({
+        title: 'Remove File',
+        message: 'Are you sure you want to remove this file?',
+        confirmText: 'Remove',
+        onConfirm: () => {
+          DB.delete('lead_files', id);
+          Toast.success('File removed.');
+          renderFiles();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

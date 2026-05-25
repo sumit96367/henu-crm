@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Quotations - Create and manage price quotes.">
+  <title>Quotations | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <!-- PDF Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    .qt-items-table th { font-size: var(--text-xs); color: var(--text-muted); padding-bottom: var(--space-2); }
+    .qt-items-table td { padding-bottom: var(--space-3); padding-right: var(--space-2); }
+    .qt-summary-row { display: flex; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px dashed var(--border); }
+    .qt-summary-row:last-child { border-bottom: none; font-weight: 600; font-size: var(--text-md); padding-top: var(--space-3); }
+  </style>
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Quotations</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Quotations</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-secondary btn-sm" id="btnExportQuotes">Export</button>
+        <button class="btn btn-primary" id="btnCreateQuote">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create Quotation
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-nav" id="quoteTabs">
+      <button class="tab-btn active" data-tab="view">View Quotations</button>
+      <button class="tab-btn" data-tab="create">Create/Edit Quotation</button>
+    </div>
+
+    <!-- View -->
+    <div class="tab-content active" id="tab-view">
+      <div class="table-wrapper">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <div class="search-input-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="quoteSearch" placeholder="Search quotations...">
+            </div>
+            <select class="form-select" id="filterStatus" style="width:140px;">
+              <option value="all">All Status</option>
+              <option value="Draft">Draft</option>
+              <option value="Sent">Sent</option>
+              <option value="Accepted">Accepted</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Expired">Expired</option>
+            </select>
+            <input type="month" class="form-control" id="filterMonth" style="width:160px;" title="Filter by Month">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table" id="quotesTable">
+            <thead>
+              <tr>
+                <th data-sort="seqId" style="width:100px;">Quote #</th>
+                <th data-sort="customerName">Customer</th>
+                <th data-sort="quotationDate">Date</th>
+                <th data-sort="expiryDate">Expiry Date</th>
+                <th data-sort="grandTotal">Amount</th>
+                <th data-sort="status">Status</th>
+                <th style="width:160px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="quotesBody"></tbody>
+          </table>
+        </div>
+        <div id="quotesPagination"></div>
+      </div>
+    </div>
+
+    <!-- Create/Edit -->
+    <div class="tab-content" id="tab-create">
+      <div class="card" style="max-width:900px;margin:0 auto;">
+        <div class="card-header"><h4 id="formTitle">Create Quotation</h4></div>
+        <div class="card-body">
+          <form id="quoteForm">
+            <input type="hidden" id="fQuoteId">
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Customer Name <span class="required">*</span></label><input type="text" class="form-control" id="fCustName" required></div>
+              <div class="form-group"><label class="form-label">Lead Reference</label><select class="form-select" id="fLeadRef"><option value="">-- No Lead --</option></select></div>
+            </div>
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Quotation Date <span class="required">*</span></label><input type="date" class="form-control" id="fQuoteDate" required></div>
+              <div class="form-group"><label class="form-label">Expiry Date <span class="required">*</span></label><input type="date" class="form-control" id="fExpiryDate" required></div>
+            </div>
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Phone</label><input type="tel" class="form-control" id="fPhone"></div>
+              <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="fEmail"></div>
+            </div>
+            <div class="form-group"><label class="form-label">Address</label><textarea class="form-control" id="fAddress" rows="2"></textarea></div>
+            
+            <div class="form-group" style="width: 50%;">
+              <label class="form-label">Status</label>
+              <select class="form-select" id="fStatus">
+                <option value="Draft">Draft</option>
+                <option value="Sent">Sent</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Expired">Expired</option>
+              </select>
+            </div>
+
+            <!-- Items -->
+            <div class="mt-6 mb-2 flex justify-between items-center">
+              <label class="form-label mb-0">Products / Services</label>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddItem">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add Item
+              </button>
+            </div>
+            <table class="qt-items-table w-full mb-6">
+              <thead><tr><th>Product</th><th>Description</th><th style="width:10%;">Qty</th><th style="width:15%;">Unit Price (₹)</th><th style="width:10%;">Disc%</th><th style="width:10%;">Tax%</th><th style="width:15%;">Total</th><th style="width:5%;"></th></tr></thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+
+            <div class="grid grid-cols-2" style="gap:var(--space-8);">
+              <div>
+                <div class="form-group"><label class="form-label">Terms & Conditions</label><textarea class="form-control" id="fTerms" rows="4"></textarea></div>
+                <div class="form-group"><label class="form-label">Internal Notes</label><textarea class="form-control" id="fNotes" rows="2"></textarea></div>
+              </div>
+              <div style="background:var(--bg);padding:var(--space-4);border-radius:var(--radius-md);border:1px solid var(--border);">
+                <div class="qt-summary-row"><span class="text-muted">Subtotal</span><span id="calcSubtotal">₹0.00</span></div>
+                <div class="qt-summary-row"><span class="text-muted">Discount</span><span id="calcDiscount">₹0.00</span></div>
+                <div class="qt-summary-row"><span class="text-muted">Total Tax</span><span id="calcTax">₹0.00</span></div>
+                <div class="qt-summary-row"><span class="text-primary">Grand Total</span><span class="text-primary font-bold text-lg" id="calcTotal">₹0.00</span></div>
+              </div>
+            </div>
+            
+            <div class="flex justify-end gap-3 mt-6 pt-6" style="border-top:1px solid var(--border);">
+              <button type="button" class="btn btn-secondary" onclick="resetForm(); document.querySelector('.tab-btn[data-tab=\\'view\\']').click()">Cancel</button>
+              <button type="submit" class="btn btn-primary" id="btnSaveQuote">Save Quotation</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    const statusBadge = { 'Draft': 'badge-gray', 'Sent': 'badge-blue', 'Accepted': 'badge-green', 'Rejected': 'badge-red', 'Expired': 'badge-orange' };
+
+    let quotePage = 1;
+    const PER_PAGE = 10;
+    let sortField = 'quotationDate', sortDir = 'desc';
+    let filteredQuotes = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      Tabs.init('quoteTabs', onTabChange);
+
+      document.getElementById('quoteSearch').addEventListener('input', debounce(() => { quotePage = 1; renderQuotes(); }, 300));
+      document.getElementById('filterStatus').addEventListener('change', () => { quotePage = 1; renderQuotes(); });
+      document.getElementById('filterMonth').addEventListener('change', () => { quotePage = 1; renderQuotes(); });
+      document.getElementById('btnExportQuotes').addEventListener('click', exportQuotes);
+
+      document.getElementById('btnCreateQuote').addEventListener('click', () => {
+        if(!RBAC.require('quotation', 'create')) return;
+        resetForm();
+        document.querySelector('.tab-btn[data-tab="create"]').click();
+      });
+
+      document.getElementById('btnAddItem').addEventListener('click', () => addItemRow());
+      document.getElementById('itemsBody').addEventListener('input', calcTotals);
+      document.getElementById('quoteForm').addEventListener('submit', saveQuote);
+
+      // Auto-load lead details if lead is selected
+      document.getElementById('fLeadRef').addEventListener('change', (e) => {
+        const lId = e.target.value;
+        if (lId) {
+          const l = DB.find('leads', lId);
+          if (l) {
+            document.getElementById('fCustName').value = l.customerName || '';
+            document.getElementById('fPhone').value = l.phone || '';
+            document.getElementById('fEmail').value = l.email || '';
+          }
+        }
+      });
+
+      RBAC.hideIfCannot('quotation', 'create', '#btnCreateQuote');
+      RBAC.hideIfCannot('quotation', 'export', '#btnExportQuotes');
+
+      initSort();
+      populateLeads();
+      autoMarkExpired();
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+      
+      renderQuotes();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create' && RBAC.can('quotation', 'create')) {
+        resetForm();
+        document.querySelector('.tab-btn[data-tab="create"]')?.click();
+      } else {
+        document.querySelector('.tab-btn[data-tab="view"]')?.click();
+      }
+    }
+
+    function onTabChange(tab) {
+      if (tab === 'view') { quotePage = 1; renderQuotes(); }
+    }
+
+    function autoMarkExpired() {
+      const quotes = DB.get('quotations');
+      const today = DateHelper.today();
+      quotes.forEach(q => {
+        if ((q.status === 'Draft' || q.status === 'Sent') && q.expiryDate && q.expiryDate < today) {
+          DB.update('quotations', q.id, { status: 'Expired' });
+        }
+      });
+    }
+
+    function populateLeads() {
+      const leads = DB.get('leads').filter(l => l.status !== 'Converted');
+      const sel = document.getElementById('fLeadRef');
+      sel.innerHTML = '<option value="">-- No Lead --</option>' + leads.map(l => `<option value="${l.id}">${escapeHtml(l.customerName)}</option>`).join('');
+    }
+
+    /* ==================== SORTING & TABLE ==================== */
+    function initSort() {
+      const table = document.getElementById('quotesTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            sortField = f;
+            sortDir = 'asc';
+          }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          quotePage = 1;
+          renderQuotes();
+        });
+      });
+    }
+
+    function renderQuotes() {
+      const search = document.getElementById('quoteSearch').value.trim().toLowerCase();
+      const status = document.getElementById('filterStatus').value;
+      const month  = document.getElementById('filterMonth').value;
+
+      let quotes = DB.get('quotations');
+      if (search) quotes = quotes.filter(q => [q.seqId, q.customerName, q.email, q.phone].some(f => f && String(f).toLowerCase().includes(search)));
+      if (status !== 'all') quotes = quotes.filter(q => q.status === status);
+      if (month) quotes = quotes.filter(q => (q.quotationDate || '').startsWith(month));
+
+      quotes = DB.sort(quotes, sortField, sortDir);
+      filteredQuotes = quotes;
+
+      const paged = DB.paginate('quotations', quotePage, PER_PAGE, quotes);
+      const tbody = document.getElementById('quotesBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7"><div class="table-empty"><div class="empty-title">No quotations found</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(q => `
+          <tr class="clickable" onclick="viewQuote('${q.id}')">
+            <td class="font-medium text-primary">${escapeHtml(q.seqId)}</td>
+            <td>${escapeHtml(q.customerName)}</td>
+            <td class="text-sm">${DateHelper.format(q.quotationDate, 'short')}</td>
+            <td class="text-sm ${q.status==='Expired'?'text-danger':''}">${DateHelper.format(q.expiryDate, 'short')}</td>
+            <td class="font-medium">${Currency.format(q.grandTotal)}</td>
+            <td><span class="badge ${statusBadge[q.status] || 'badge-gray'}">${escapeHtml(q.status)}</span></td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon" title="View" onclick="viewQuote('${q.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button class="btn-icon qt-edit-btn" title="Edit" onclick="editQuote('${q.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+                <button class="btn-icon" title="Download PDF" onclick="downloadPDF('${q.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                </button>
+                ${q.status === 'Sent' || q.status === 'Draft' ? `<button class="btn btn-outline-success btn-xs qt-edit-btn" onclick="actQuote('${q.id}', 'Accepted')">Accept</button>` : ''}
+                <button class="btn-icon danger qt-delete-btn" title="Delete" onclick="deleteQuote('${q.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      PaginationUI.render('quotesPagination', paged, p => { quotePage = p; renderQuotes(); });
+      
+      if (!RBAC.can('quotation', 'edit')) document.querySelectorAll('.qt-edit-btn').forEach(b => b.style.display = 'none');
+      if (!RBAC.can('quotation', 'delete')) document.querySelectorAll('.qt-delete-btn').forEach(b => b.style.display = 'none');
+    }
+
+    function exportQuotes() {
+      if (!RBAC.require('quotation', 'export')) return;
+      if (filteredQuotes.length === 0) { Toast.warning('No quotes to export.'); return; }
+      const data = filteredQuotes.map(q => ({
+        'Quote #': q.seqId, Customer: q.customerName, Phone: q.phone||'', Email: q.email||'',
+        'Date': DateHelper.format(q.quotationDate,'short'), 'Expiry': DateHelper.format(q.expiryDate,'short'),
+        'Amount': q.grandTotal, Status: q.status
+      }));
+      Export.toExcel(data, `Quotations_${DateHelper.today()}`);
+    }
+
+    /* ==================== FORM LOGIC ==================== */
+    function resetForm() {
+      document.getElementById('quoteForm').reset();
+      document.getElementById('fQuoteId').value = '';
+      document.getElementById('itemsBody').innerHTML = '';
+      document.getElementById('formTitle').textContent = 'Create Quotation';
+      document.getElementById('fQuoteDate').value = DateHelper.today();
+      document.getElementById('fExpiryDate').value = DateHelper.daysFromNow(15);
+      document.getElementById('fStatus').value = 'Draft';
+      
+      const tnc = DB.getObject('master_tnc');
+      document.getElementById('fTerms').value = tnc ? tnc.quotation : '1. Valid for 15 days.\n2. Payment 50% advance.';
+
+      addItemRow();
+      calcTotals();
+    }
+
+    function addItemRow(item = {}) {
+      const tr = document.createElement('tr');
+      tr.className = 'qt-item-row';
+      tr.innerHTML = `
+        <td><input type="text" class="form-control i-name" value="${escapeHtml(item.product||'')}" required></td>
+        <td><input type="text" class="form-control i-desc" value="${escapeHtml(item.description||'')}"></td>
+        <td><input type="number" class="form-control i-qty" value="${item.qty||1}" min="1" required></td>
+        <td><input type="number" class="form-control i-price" value="${item.unitPrice||0}" min="0" step="0.01" required></td>
+        <td><input type="number" class="form-control i-disc" value="${item.discount||0}" min="0" max="100"></td>
+        <td><input type="number" class="form-control i-tax" value="${item.tax!==undefined?item.tax:18}" min="0" max="100"></td>
+        <td class="font-medium i-row-total text-right" style="padding-top:10px;">${Currency.format(0)}</td>
+        <td><button type="button" class="btn-icon danger" onclick="this.closest('tr').remove(); calcTotals();"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></td>
+      `;
+      document.getElementById('itemsBody').appendChild(tr);
+    }
+
+    function getItemsFromDOM() {
+      const items = [];
+      document.querySelectorAll('.qt-item-row').forEach(row => {
+        items.push({
+          product: row.querySelector('.i-name').value,
+          description: row.querySelector('.i-desc').value,
+          qty: parseFloat(row.querySelector('.i-qty').value) || 0,
+          unitPrice: parseFloat(row.querySelector('.i-price').value) || 0,
+          discount: parseFloat(row.querySelector('.i-disc').value) || 0,
+          tax: parseFloat(row.querySelector('.i-tax').value) || 0
+        });
+      });
+      return items;
+    }
+
+    function calcTotals() {
+      const items = getItemsFromDOM();
+      const totals = recalculateTotals(items);
+
+      // update per-row totals
+      const rows = document.querySelectorAll('.qt-item-row');
+      items.forEach((it, idx) => {
+        const base = it.qty * it.unitPrice;
+        const disc = base * (it.discount / 100);
+        const tax = (base - disc) * (it.tax / 100);
+        if (rows[idx]) rows[idx].querySelector('.i-row-total').textContent = Currency.format(base - disc + tax);
+      });
+
+      document.getElementById('calcSubtotal').textContent = Currency.format(totals.subtotal);
+      document.getElementById('calcDiscount').textContent = Currency.format(totals.discountAmount);
+      document.getElementById('calcTax').textContent = Currency.format(totals.taxAmount);
+      document.getElementById('calcTotal').textContent = Currency.format(totals.grandTotal);
+      return totals;
+    }
+
+    function saveQuote(e) {
+      e.preventDefault();
+      const id = document.getElementById('fQuoteId').value;
+      if (!RBAC.require('quotation', id ? 'edit' : 'create')) return;
+
+      const items = getItemsFromDOM().filter(i => i.product || i.qty > 0);
+      if (items.length === 0) { Toast.warning('Add at least one item.'); return; }
+
+      const totals = calcTotals();
+      const data = {
+        customerName: document.getElementById('fCustName').value.trim(),
+        leadId: document.getElementById('fLeadRef').value,
+        phone: document.getElementById('fPhone').value.trim(),
+        email: document.getElementById('fEmail').value.trim(),
+        address: document.getElementById('fAddress').value.trim(),
+        quotationDate: document.getElementById('fQuoteDate').value,
+        expiryDate: document.getElementById('fExpiryDate').value,
+        status: document.getElementById('fStatus').value,
+        terms: document.getElementById('fTerms').value.trim(),
+        notes: document.getElementById('fNotes').value.trim(),
+        items,
+        subtotal: totals.subtotal,
+        discountAmount: totals.discountAmount,
+        taxAmount: totals.taxAmount,
+        grandTotal: totals.grandTotal,
+      };
+
+      if (id) {
+        const old = DB.find('quotations', id);
+        DB.update('quotations', id, data);
+        ActivityLog.logChanges('quotation', old, old, data);
+        Toast.success('Quotation updated.');
+      } else {
+        data.seqId = generateSequentialId('QT', 'quotations');
+        data.createdBy = Auth.getSession()?.userId;
+        const created = DB.create('quotations', data);
+        ActivityLog.log({ module:'quotation', recordId:created.id, recordSeqId:data.seqId, action:'create' });
+        Toast.success('Quotation created.');
+      }
+      
+      document.querySelector('.tab-btn[data-tab="view"]').click();
+      renderQuotes();
+    }
+
+    function editQuote(id) {
+      if (!RBAC.require('quotation', 'edit')) return;
+      const q = DB.find('quotations', id);
+      if (!q) return;
+
+      document.getElementById('fQuoteId').value = id;
+      document.getElementById('formTitle').textContent = `Edit Quotation - ${escapeHtml(q.seqId)}`;
+
+      document.getElementById('fCustName').value = q.customerName || '';
+      document.getElementById('fLeadRef').value = q.leadId || '';
+      document.getElementById('fPhone').value = q.phone || '';
+      document.getElementById('fEmail').value = q.email || '';
+      document.getElementById('fAddress').value = q.address || '';
+      document.getElementById('fQuoteDate').value = q.quotationDate ? DateHelper.format(q.quotationDate, 'input') : DateHelper.today();
+      document.getElementById('fExpiryDate').value = q.expiryDate ? DateHelper.format(q.expiryDate, 'input') : '';
+      document.getElementById('fStatus').value = q.status || 'Draft';
+      document.getElementById('fTerms').value = q.terms || '';
+      document.getElementById('fNotes').value = q.notes || '';
+
+      document.getElementById('itemsBody').innerHTML = '';
+      if (q.items && q.items.length > 0) {
+        q.items.forEach(i => addItemRow(i));
+      } else {
+        addItemRow();
+      }
+      calcTotals();
+      document.querySelector('.tab-btn[data-tab="create"]').click();
+    }
+
+    function actQuote(id, status) {
+      if (!RBAC.require('quotation', 'edit')) return;
+      const q = DB.find('quotations', id);
+      DB.update('quotations', id, { status });
+      ActivityLog.log({ module:'quotation', recordId:id, recordSeqId:q.seqId, action:'status_changed', oldValue:q.status, newValue:status });
+      Toast.success(`Quotation marked as ${status}.`);
+      renderQuotes();
+    }
+
+    function deleteQuote(id) {
+      if (!RBAC.require('quotation', 'delete')) return;
+      const q = DB.find('quotations', id);
+      if (!q) return;
+      Modal.confirm({
+        title: 'Delete Quotation',
+        message: `Are you sure you want to delete ${escapeHtml(q.seqId)}?`,
+        onConfirm: () => {
+          DB.delete('quotations', id);
+          Toast.success('Quotation deleted.');
+          renderQuotes();
+        }
+      });
+    }
+
+    function viewQuote(id) {
+      const q = DB.find('quotations', id);
+      if (!q) return;
+      
+      const itemsHtml = q.items.map(i => {
+        const base = i.qty * i.unitPrice;
+        const disc = base * (i.discount/100);
+        const tax = (base-disc)*(i.tax/100);
+        return `
+        <tr style="border-bottom:1px solid var(--border-light);">
+          <td class="py-2"><div class="font-medium">${escapeHtml(i.product)}</div><div class="text-xs text-muted">${escapeHtml(i.description||'')}</div></td>
+          <td class="py-2 text-right">${i.qty}</td>
+          <td class="py-2 text-right">${Currency.format(i.unitPrice)}</td>
+          <td class="py-2 text-right">${i.discount||0}%</td>
+          <td class="py-2 text-right">${i.tax||0}%</td>
+          <td class="py-2 text-right font-medium">${Currency.format(base-disc+tax)}</td>
+        </tr>`;
+      }).join('');
+
+      Modal.open({
+        title: `Quotation ${escapeHtml(q.seqId)}`, size: 'lg', showFooter: true,
+        confirmText: 'Download PDF', cancelText: 'Close',
+        onConfirm: () => downloadPDF(id),
+        content: `
+          <div style="padding:var(--space-6);background:white;border:1px solid var(--border);border-radius:var(--radius-md);">
+            <div class="flex justify-between mb-6 border-b pb-6">
+              <div>
+                <h2 style="margin:0 0 8px;">QUOTATION</h2>
+                <div class="text-sm text-muted">#${escapeHtml(q.seqId)}</div>
+                <div class="mt-4"><div class="font-bold">Customer:</div><div>${escapeHtml(q.customerName)}</div></div>
+                <div class="text-sm text-muted">${escapeHtml(q.email||'')} ${q.phone ? '| '+escapeHtml(q.phone) : ''}</div>
+                <div class="mt-2"><div class="font-bold">Address:</div><div style="white-space:pre-line">${escapeHtml(q.address||'—')}</div></div>
+              </div>
+              <div class="text-right">
+                <div><span class="text-muted text-sm">Date:</span> ${DateHelper.format(q.quotationDate, 'short')}</div>
+                <div><span class="text-muted text-sm">Expiry:</span> <span class="${q.status==='Expired'?'text-danger':''}">${DateHelper.format(q.expiryDate, 'short')}</span></div>
+                <div class="mt-2"><span class="badge ${statusBadge[q.status]||'badge-gray'}">${escapeHtml(q.status)}</span></div>
+              </div>
+            </div>
+            <table class="w-full mb-6" style="text-align:left;border-collapse:collapse;">
+              <thead>
+                <tr style="border-bottom:2px solid var(--border);">
+                  <th class="pb-2">Item</th><th class="pb-2 text-right">Qty</th><th class="pb-2 text-right">Price</th>
+                  <th class="pb-2 text-right">Disc</th><th class="pb-2 text-right">Tax</th><th class="pb-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>${itemsHtml}</tbody>
+            </table>
+            <div class="flex justify-end mt-6">
+              <div style="width:40%;">
+                <div class="flex justify-between mb-2 text-sm"><span class="text-muted">Subtotal:</span><span>${Currency.format(q.subtotal||0)}</span></div>
+                ${q.discountAmount > 0 ? `<div class="flex justify-between mb-2 text-sm"><span class="text-muted">Discount:</span><span>-${Currency.format(q.discountAmount)}</span></div>` : ''}
+                <div class="flex justify-between mb-4 text-sm border-b pb-2"><span class="text-muted">Tax:</span><span>${Currency.format(q.taxAmount||0)}</span></div>
+                <div class="flex justify-between font-bold text-primary text-lg"><span>Grand Total:</span><span>${Currency.format(q.grandTotal||0)}</span></div>
+              </div>
+            </div>
+            ${q.terms ? `<div class="mt-8 pt-4 border-t"><div class="font-bold text-sm mb-2">Terms & Conditions:</div><div class="text-sm text-muted" style="white-space:pre-line;">${escapeHtml(q.terms)}</div></div>` : ''}
+          </div>
+        `
+      });
+    }
+
+    function downloadPDF(id) {
+      const q = DB.find('quotations', id);
+      if (!q) return;
+      PDFHelper.generateDocument(q, 'QUOTATION');
+    }
+  </script>
+</body>
+</html>

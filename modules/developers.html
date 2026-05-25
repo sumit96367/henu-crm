@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Developers - System logs and developer tools.">
+  <title>Developers | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Developer Console</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Developers</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline-danger btn-sm" id="btnClearLogs">Clear Logs</button>
+      </div>
+    </div>
+
+    <div class="tab-nav" id="devTabs">
+      <button class="tab-btn active" data-tab="activity">Activity Logs (Audit Trail)</button>
+      <button class="tab-btn" data-tab="db">Database & Settings</button>
+    </div>
+
+    <!-- Activity Logs -->
+    <div class="tab-content active" id="tab-activity">
+      <div class="card">
+        <div class="card-body p-0">
+          <div class="table-toolbar p-4 border-b">
+            <div class="table-toolbar-left">
+              <div class="search-input-wrapper">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="logSearch" placeholder="Search logs...">
+              </div>
+              <select class="form-select" id="filterModule" style="width:140px;">
+                <option value="all">All Modules</option>
+                <option value="leads">Leads</option>
+                <option value="quotation">Quotations</option>
+                <option value="sale_order">Sale Orders</option>
+                <option value="billing">Billing (Invoices)</option>
+                <option value="hr">HR</option>
+                <option value="tickets">Tickets</option>
+                <option value="tasks">Tasks</option>
+                <option value="users">Users</option>
+                <option value="auth">Auth</option>
+              </select>
+              <input type="date" class="form-control" id="filterDate">
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="data-table" id="logsTable">
+              <thead>
+                <tr>
+                  <th data-sort="timestamp">Timestamp</th>
+                  <th data-sort="userName">User</th>
+                  <th data-sort="module">Module</th>
+                  <th data-sort="action">Action</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="logsBody"></tbody>
+            </table>
+          </div>
+          <div id="logsPagination" style="padding:var(--space-3);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DB Settings -->
+    <div class="tab-content" id="tab-db">
+      <div class="card mb-6">
+        <div class="card-header"><h4>Data Management</h4></div>
+        <div class="card-body">
+          <div class="grid grid-cols-2 gap-6">
+            <div>
+              <h5 class="mb-2">Export Full Database</h5>
+              <p class="text-sm text-muted mb-4">Download a complete JSON dump of the LocalStorage database for backup or migration purposes.</p>
+              <button class="btn btn-outline-primary" id="btnExportDB">Export JSON</button>
+            </div>
+            <div>
+              <h5 class="mb-2 text-danger">Wipe Database</h5>
+              <p class="text-sm text-muted mb-4">Clear all LocalStorage data and reload the page. This is destructive and cannot be undone.</p>
+              <button class="btn btn-danger" id="btnWipeDB">Wipe & Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    let logPage = 1;
+    const PER_PAGE = 20;
+    let sortField = 'timestamp', sortDir = 'desc';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!RBAC.require('developers', 'view')) {
+        document.querySelector('.main-content').innerHTML = '<div class="alert alert-danger">Access Denied. Admin only.</div>';
+        return;
+      }
+
+      Tabs.init('devTabs');
+
+      document.getElementById('logSearch').addEventListener('input', debounce(() => { logPage = 1; renderLogs(); }, 300));
+      document.getElementById('filterModule').addEventListener('change', () => { logPage = 1; renderLogs(); });
+      document.getElementById('filterDate').addEventListener('change', () => { logPage = 1; renderLogs(); });
+      
+      document.getElementById('btnClearLogs').addEventListener('click', clearLogs);
+      document.getElementById('btnExportDB').addEventListener('click', exportDB);
+      document.getElementById('btnWipeDB').addEventListener('click', wipeDB);
+
+      initSort();
+      renderLogs();
+    });
+
+    function initSort() {
+      const table = document.getElementById('logsTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortField = f; sortDir = 'asc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          logPage = 1; renderLogs();
+        });
+      });
+    }
+
+    function renderLogs() {
+      const search = document.getElementById('logSearch').value.trim().toLowerCase();
+      const mod = document.getElementById('filterModule').value;
+      const date = document.getElementById('filterDate').value;
+
+      let logs = DB.get('activity_logs') || [];
+
+      if (search) logs = logs.filter(l => [l.userName, l.action, l.note, l.recordSeqId].some(f => f && String(f).toLowerCase().includes(search)));
+      if (mod !== 'all') logs = logs.filter(l => l.module === mod);
+      if (date) logs = logs.filter(l => (l.timestamp || '').startsWith(date));
+
+      logs = DB.sort(logs, sortField, sortDir);
+      const paged = DB.paginate('activity_logs', logPage, PER_PAGE, logs, false);
+      const tbody = document.getElementById('logsBody');
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="table-empty"><div class="empty-title">No logs found</div></div></td></tr>`;
+      } else {
+        const actionCol = { 'create':'text-green-600', 'update':'text-blue-600', 'delete':'text-red-600', 'status_changed':'text-orange-600' };
+        
+        tbody.innerHTML = paged.records.map(l => {
+          let desc = l.note || '';
+          if (l.recordSeqId) desc = `[${l.recordSeqId}] ${desc}`;
+          if (l.oldValue && l.newValue) desc += ` (${l.oldValue} → ${l.newValue})`;
+          
+          return `
+          <tr>
+            <td class="text-sm whitespace-nowrap">${DateHelper.format(l.timestamp, 'datetime')}</td>
+            <td class="font-medium">${escapeHtml(l.userName || 'System')}</td>
+            <td><span class="badge badge-gray" style="text-transform:uppercase;font-size:10px;">${escapeHtml(l.module)}</span></td>
+            <td class="text-sm font-medium ${actionCol[l.action]||''}">${escapeHtml(l.action)}</td>
+            <td class="text-sm text-muted" style="max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(desc)}">${escapeHtml(desc)}</td>
+          </tr>
+        `;
+        }).join('');
+      }
+
+      PaginationUI.render('logsPagination', paged, p => { logPage = p; renderLogs(); });
+    }
+
+    function clearLogs() {
+      Modal.confirm({
+        title: 'Clear Activity Logs',
+        message: 'Are you sure you want to delete all activity logs? This cannot be undone.',
+        onConfirm: () => {
+          localStorage.removeItem('db_activity_logs');
+          Toast.success('Logs cleared.');
+          renderLogs();
+        }
+      });
+    }
+
+    function exportDB() {
+      const data = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('db_') || key.startsWith('auth_') || key.startsWith('master_')) {
+          try {
+            data[key] = JSON.parse(localStorage.getItem(key));
+          } catch(e) {
+            data[key] = localStorage.getItem(key);
+          }
+        }
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `HenuCRM_DBBackup_${DateHelper.today()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function wipeDB() {
+      Modal.confirm({
+        title: 'Wipe Database',
+        message: 'This will delete ALL data (users, leads, invoices, etc) and log you out. Proceed?',
+        onConfirm: () => {
+          localStorage.clear();
+          window.location.href = '../index.html';
+        }
+      });
+    }
+  </script>
+</body>
+</html>

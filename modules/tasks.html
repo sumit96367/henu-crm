@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Tasks - Task management and Kanban board.">
+  <title>Tasks | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+  <style>
+    /* Kanban Board Styles */
+    .kanban-board { display: flex; gap: var(--space-6); overflow-x: auto; padding: var(--space-4) 0; align-items: flex-start; min-height: calc(100vh - 250px); }
+    .kanban-column { flex: 0 0 320px; background: var(--bg-secondary); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; max-height: calc(100vh - 280px); }
+    .kanban-column-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); font-weight: 600; font-size: var(--text-md); }
+    .kanban-count { background: var(--border); padding: 2px 8px; border-radius: 12px; font-size: var(--text-xs); color: var(--text-muted); }
+    
+    .kanban-cards { flex: 1; overflow-y: auto; min-height: 100px; display: flex; flex-direction: column; gap: var(--space-3); padding-right: 4px; }
+    
+    .kanban-card { background: white; padding: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--border); box-shadow: var(--shadow-sm); cursor: grab; transition: all var(--transition-fast); }
+    .kanban-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--brand-light); }
+    .kanban-card:active { cursor: grabbing; }
+    
+    .k-card-title { font-weight: 500; margin-bottom: var(--space-2); font-size: var(--text-sm); line-height: 1.4; color: var(--text); }
+    .k-card-meta { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-3); font-size: var(--text-xs); }
+    .k-card-assignee { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+    .k-card-due { color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+    .k-card-due.overdue { color: var(--danger); font-weight: 500; }
+    
+    .k-card-prio { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; }
+    .k-prio-High { background: #FEE2E2; color: #DC2626; }
+    .k-prio-Medium { background: #FEF3C7; color: #D97706; }
+    .k-prio-Low { background: #DBEAFE; color: #2563EB; }
+
+    /* Dragging States */
+    .kanban-card.is-dragging { opacity: 0.5; box-shadow: none; border: 2px dashed var(--brand); }
+    .kanban-cards.drag-over { background: rgba(0,0,0,0.02); border-radius: var(--radius-md); outline: 2px dashed var(--border); outline-offset: -2px; }
+  </style>
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Tasks</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Tasks</span></div>
+      </div>
+      <div class="page-actions">
+        <div class="view-toggle" style="display:flex;background:var(--bg-secondary);border-radius:var(--radius-md);padding:4px;margin-right:12px;">
+          <button class="btn btn-sm btn-ghost active" id="btnViewKanban" style="padding:4px 12px;">Kanban</button>
+          <button class="btn btn-sm btn-ghost" id="btnViewList" style="padding:4px 12px;">List</button>
+        </div>
+        <button class="btn btn-primary" id="btnCreateTask">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Task
+        </button>
+      </div>
+    </div>
+
+    <div class="table-toolbar p-4 border-b bg-white rounded-t-lg mb-0" id="taskFilters">
+      <div class="table-toolbar-left">
+        <select class="form-select" id="filterMyTasks" style="width:160px;">
+          <option value="all">All Tasks</option>
+          <option value="mine">Assigned to Me</option>
+          <option value="created">Created by Me</option>
+        </select>
+        <select class="form-select" id="filterAssignee" style="width:160px;"><option value="all">All Assignees</option></select>
+        <select class="form-select" id="filterPriority" style="width:140px;">
+          <option value="all">All Priority</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        <div class="search-input-wrapper">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="taskSearch" placeholder="Search tasks...">
+        </div>
+      </div>
+    </div>
+
+    <!-- Kanban View -->
+    <div id="kanbanView">
+      <div class="kanban-board">
+        <!-- To Do -->
+        <div class="kanban-column">
+          <div class="kanban-column-header"><div class="flex items-center gap-2"><div style="width:12px;height:12px;border-radius:50%;background:#F59E0B;"></div> To Do</div><span class="kanban-count" id="count-todo">0</span></div>
+          <div class="kanban-cards" data-status="To Do" id="kb-todo"></div>
+        </div>
+        <!-- In Progress -->
+        <div class="kanban-column">
+          <div class="kanban-column-header"><div class="flex items-center gap-2"><div style="width:12px;height:12px;border-radius:50%;background:#3B82F6;"></div> In Progress</div><span class="kanban-count" id="count-inprogress">0</span></div>
+          <div class="kanban-cards" data-status="In Progress" id="kb-inprogress"></div>
+        </div>
+        <!-- Under Review -->
+        <div class="kanban-column">
+          <div class="kanban-column-header"><div class="flex items-center gap-2"><div style="width:12px;height:12px;border-radius:50%;background:#8B5CF6;"></div> Under Review</div><span class="kanban-count" id="count-review">0</span></div>
+          <div class="kanban-cards" data-status="Under Review" id="kb-review"></div>
+        </div>
+        <!-- Done -->
+        <div class="kanban-column">
+          <div class="kanban-column-header"><div class="flex items-center gap-2"><div style="width:12px;height:12px;border-radius:50%;background:#10B981;"></div> Done</div><span class="kanban-count" id="count-done">0</span></div>
+          <div class="kanban-cards" data-status="Done" id="kb-done"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- List View -->
+    <div id="listView" style="display:none;" class="card">
+      <div class="card-body p-0">
+        <div class="overflow-x-auto">
+          <table class="data-table" id="tasksTable">
+            <thead>
+              <tr>
+                <th data-sort="title">Task Title</th>
+                <th data-sort="priority">Priority</th>
+                <th data-sort="assignedTo">Assignee</th>
+                <th data-sort="dueDate">Due Date</th>
+                <th data-sort="status">Status</th>
+                <th style="width:80px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tasksBody"></tbody>
+          </table>
+        </div>
+        <div id="tasksPagination" style="padding:var(--space-3);"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    const KANBAN_STATUSES = ['To Do', 'In Progress', 'Under Review', 'Done'];
+    const statusBadge = { 'To Do':'badge-gray', 'In Progress':'badge-blue', 'Under Review':'badge-orange', 'Done':'badge-green' };
+    const priorityBadge = { 'High':'badge-red', 'Medium':'badge-yellow', 'Low':'badge-blue' };
+
+    let currentView = 'kanban';
+    let taskPage = 1;
+    const PER_PAGE = 15;
+    let sortField = 'dueDate', sortDir = 'asc';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Setup Users filter
+      const users = DB.get('users').filter(u=>u.status==='active');
+      const fAss = document.getElementById('filterAssignee');
+      users.forEach(u => { const o = document.createElement('option'); o.value = u.id; o.textContent = u.name; fAss.appendChild(o); });
+      if (!RBAC.can('tasks', 'edit')) { fAss.style.display = 'none'; } // non-managers only see their own anyway
+
+      document.getElementById('taskSearch').addEventListener('input', debounce(() => { taskPage = 1; renderTasks(); }, 300));
+      document.getElementById('filterMyTasks').addEventListener('change', () => { taskPage = 1; renderTasks(); });
+      document.getElementById('filterAssignee').addEventListener('change', () => { taskPage = 1; renderTasks(); });
+      document.getElementById('filterPriority').addEventListener('change', () => { taskPage = 1; renderTasks(); });
+
+      document.getElementById('btnViewKanban').addEventListener('click', () => setView('kanban'));
+      document.getElementById('btnViewList').addEventListener('click', () => setView('list'));
+
+      document.getElementById('btnCreateTask').addEventListener('click', openTaskForm);
+
+      RBAC.hideIfCannot('tasks', 'create', '#btnCreateTask');
+
+      initSort();
+      initDragAndDrop();
+      
+      handleHash();
+      window.addEventListener('hashchange', handleHash);
+
+      renderTasks();
+    });
+
+    function handleHash() {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'create' && RBAC.can('tasks', 'create')) openTaskForm();
+    }
+
+    function setView(view) {
+      currentView = view;
+      document.getElementById('btnViewKanban').classList.toggle('active', view === 'kanban');
+      document.getElementById('btnViewList').classList.toggle('active', view === 'list');
+      document.getElementById('kanbanView').style.display = view === 'kanban' ? 'block' : 'none';
+      document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
+      renderTasks();
+    }
+
+    /* ==================== SORTING ==================== */
+    function initSort() {
+      const table = document.getElementById('tasksTable');
+      if (!table) return;
+      table.querySelectorAll('thead th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (sortField === f) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          else { sortField = f; sortDir = 'asc'; }
+          table.querySelectorAll('thead th').forEach(h => h.classList.remove('sorted', 'sort-asc', 'sort-desc'));
+          th.classList.add('sorted', `sort-${sortDir}`);
+          taskPage = 1; renderTasks();
+        });
+      });
+    }
+
+    function renderTasks() {
+      const search = document.getElementById('taskSearch').value.trim().toLowerCase();
+      const myFilter = document.getElementById('filterMyTasks').value;
+      const assignee = document.getElementById('filterAssignee').value;
+      const prio = document.getElementById('filterPriority').value;
+      
+      const session = Auth.getSession();
+      let tasks = DB.get('tasks');
+
+      // RBAC Enforce View
+      if (!RBAC.can('tasks', 'edit') && session.role !== 'admin' && session.role !== 'manager') {
+        tasks = tasks.filter(t => t.assignedTo === session.userId || t.createdBy === session.userId);
+      }
+
+      if (myFilter === 'mine') tasks = tasks.filter(t => t.assignedTo === session.userId);
+      else if (myFilter === 'created') tasks = tasks.filter(t => t.createdBy === session.userId);
+
+      if (assignee !== 'all') tasks = tasks.filter(t => t.assignedTo === assignee);
+      if (prio !== 'all') tasks = tasks.filter(t => t.priority === prio);
+      if (search) tasks = tasks.filter(t => [t.title, t.description].some(f => f && String(f).toLowerCase().includes(search)));
+
+      // Sort
+      tasks = DB.sort(tasks, sortField, sortDir);
+
+      if (currentView === 'kanban') renderKanban(tasks);
+      else renderList(tasks);
+    }
+
+    /* ==================== KANBAN LOGIC ==================== */
+    function renderKanban(tasks) {
+      const users = DB.get('users');
+      
+      const containers = {
+        'To Do': document.getElementById('kb-todo'),
+        'In Progress': document.getElementById('kb-inprogress'),
+        'Under Review': document.getElementById('kb-review'),
+        'Done': document.getElementById('kb-done')
+      };
+
+      // Clear existing
+      Object.values(containers).forEach(c => { if(c) c.innerHTML = ''; });
+      
+      const counts = { 'To Do':0, 'In Progress':0, 'Under Review':0, 'Done':0 };
+
+      const today = DateHelper.today();
+
+      tasks.forEach(t => {
+        const c = containers[t.status];
+        if (!c) return;
+        
+        counts[t.status]++;
+        const isOverdue = t.status !== 'Done' && t.dueDate && t.dueDate < today;
+        const assignee = users.find(u => u.id === t.assignedTo);
+        const aName = assignee ? assignee.name : 'Unassigned';
+        const aInit = getInitials(aName);
+
+        const card = document.createElement('div');
+        card.className = 'kanban-card';
+        card.setAttribute('draggable', 'true');
+        card.dataset.id = t.id;
+        card.onclick = () => viewTask(t.id);
+
+        card.innerHTML = `
+          <div class="flex justify-between items-start mb-2">
+            <span class="k-card-prio k-prio-${t.priority}">${t.priority}</span>
+          </div>
+          <div class="k-card-title">${escapeHtml(t.title)}</div>
+          <div class="k-card-meta">
+            <div class="k-card-assignee" title="${escapeHtml(aName)}">
+              <div class="avatar" style="width:20px;height:20px;font-size:9px;background:${getAvatarGradient(aName)}">${aInit}</div>
+              <span style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(aName.split(' ')[0])}</span>
+            </div>
+            <div class="k-card-due ${isOverdue ? 'overdue' : ''}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              ${DateHelper.format(t.dueDate, 'short')}
+            </div>
+          </div>
+        `;
+        
+        // Add drag events
+        card.addEventListener('dragstart', handleDragStart);
+        card.addEventListener('dragend', handleDragEnd);
+
+        c.appendChild(card);
+      });
+
+      document.getElementById('count-todo').textContent = counts['To Do'];
+      document.getElementById('count-inprogress').textContent = counts['In Progress'];
+      document.getElementById('count-review').textContent = counts['Under Review'];
+      document.getElementById('count-done').textContent = counts['Done'];
+    }
+
+    let draggedCard = null;
+
+    function initDragAndDrop() {
+      document.querySelectorAll('.kanban-cards').forEach(container => {
+        container.addEventListener('dragover', e => {
+          e.preventDefault();
+          container.classList.add('drag-over');
+        });
+        container.addEventListener('dragleave', e => {
+          container.classList.remove('drag-over');
+        });
+        container.addEventListener('drop', e => {
+          e.preventDefault();
+          container.classList.remove('drag-over');
+          if (!draggedCard || !RBAC.require('tasks','edit')) return;
+          
+          const newStatus = container.dataset.status;
+          const taskId = draggedCard.dataset.id;
+          const task = DB.find('tasks', taskId);
+          
+          if (task && task.status !== newStatus) {
+            DB.update('tasks', taskId, { status: newStatus });
+            ActivityLog.log({ module:'tasks', recordId:taskId, action:'status_changed', oldValue:task.status, newValue:newStatus });
+            renderTasks();
+          }
+        });
+      });
+    }
+
+    function handleDragStart(e) {
+      if (!RBAC.can('tasks','edit')) { e.preventDefault(); return; }
+      draggedCard = this;
+      setTimeout(() => this.classList.add('is-dragging'), 0);
+    }
+    function handleDragEnd() {
+      this.classList.remove('is-dragging');
+      draggedCard = null;
+    }
+
+    /* ==================== LIST VIEW LOGIC ==================== */
+    function renderList(tasks) {
+      const users = DB.get('users');
+      const paged = DB.paginate('tasks', taskPage, PER_PAGE, tasks);
+      const tbody = document.getElementById('tasksBody');
+      const today = DateHelper.today();
+
+      if (paged.records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6"><div class="table-empty"><div class="empty-title">No tasks found</div></div></td></tr>`;
+      } else {
+        tbody.innerHTML = paged.records.map(t => {
+          const aName = users.find(u => u.id === t.assignedTo)?.name || 'Unassigned';
+          const isOverdue = t.status !== 'Done' && t.dueDate && t.dueDate < today;
+          return `
+          <tr class="clickable" onclick="viewTask('${t.id}')">
+            <td>
+              <div class="font-medium">${escapeHtml(t.title)}</div>
+              <div class="text-xs text-muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.description||'')}</div>
+            </td>
+            <td><span class="badge ${priorityBadge[t.priority]||'badge-gray'}">${t.priority}</span></td>
+            <td class="text-sm">${escapeHtml(aName)}</td>
+            <td class="text-sm ${isOverdue?'text-danger font-medium':''}">${DateHelper.format(t.dueDate,'short')}</td>
+            <td><span class="badge ${statusBadge[t.status]}">${t.status}</span></td>
+            <td>
+              <div class="table-actions" onclick="event.stopPropagation()">
+                <button class="btn-icon task-edit-btn" title="Edit" onclick="openTaskForm('${t.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+                <button class="btn-icon danger task-delete-btn" title="Delete" onclick="deleteTask('${t.id}')">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+        }).join('');
+      }
+      PaginationUI.render('tasksPagination', paged, p => { taskPage = p; renderTasks(); });
+      
+      if (!RBAC.can('tasks', 'edit')) document.querySelectorAll('.task-edit-btn').forEach(b => b.style.display = 'none');
+      if (!RBAC.can('tasks', 'delete')) document.querySelectorAll('.task-delete-btn').forEach(b => b.style.display = 'none');
+    }
+
+    /* ==================== FORM LOGIC ==================== */
+    function openTaskForm(id = null) {
+      if (!RBAC.require('tasks', id ? 'edit' : 'create')) return;
+      const t = id ? DB.find('tasks', id) : null;
+      const users = DB.get('users').filter(u=>u.status==='active');
+      const session = Auth.getSession();
+      
+      const html = `
+        <div class="form-group"><label class="form-label">Task Title <span class="required">*</span></label>
+          <input type="text" class="form-control" id="fTaskTitle" value="${escapeHtml(t?.title||'')}" placeholder="What needs to be done?"></div>
+        <div class="form-group"><label class="form-label">Description</label>
+          <textarea class="form-control" id="fTaskDesc" rows="3" placeholder="Add more details...">${escapeHtml(t?.description||'')}</textarea></div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Assign To</label>
+            <select class="form-select" id="fTaskAssignee">
+              <option value="">-- Unassigned --</option>
+              ${users.map(u=>`<option value="${u.id}" ${(t?.assignedTo||session.userId)===u.id?'selected':''}>${escapeHtml(u.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Priority</label>
+            <select class="form-select" id="fTaskPriority">
+              ${['Low','Medium','High'].map(p=>`<option ${t?.priority===p?'selected':''}>${p}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label class="form-label">Due Date <span class="required">*</span></label>
+            <input type="date" class="form-control" id="fTaskDue" value="${t?.dueDate?DateHelper.format(t.dueDate,'input'):DateHelper.today()}"></div>
+          <div class="form-group"><label class="form-label">Status</label>
+            <select class="form-select" id="fTaskStatus">
+              ${KANBAN_STATUSES.map(s=>`<option ${t?.status===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `;
+
+      Drawer.open(t ? 'Edit Task' : 'Add New Task', html, {
+        footer: `<button class="btn btn-secondary" onclick="Drawer.close()">Cancel</button><button class="btn btn-primary" id="saveTaskBtn">Save Task</button>`
+      });
+      setTimeout(() => {
+        document.getElementById('saveTaskBtn')?.addEventListener('click', () => saveTask(id));
+      }, 100);
+    }
+
+    function saveTask(id) {
+      const title = document.getElementById('fTaskTitle').value.trim();
+      const due = document.getElementById('fTaskDue').value;
+      if (!title) { Toast.warning('Task title is required.'); return; }
+      if (!due) { Toast.warning('Due date is required.'); return; }
+
+      const data = {
+        title, description: document.getElementById('fTaskDesc').value.trim(),
+        assignedTo: document.getElementById('fTaskAssignee').value,
+        priority: document.getElementById('fTaskPriority').value,
+        dueDate: due,
+        status: document.getElementById('fTaskStatus').value
+      };
+
+      if (id) {
+        DB.update('tasks', id, data);
+        ActivityLog.log({ module:'tasks', recordId:id, action:'update', note:'Task updated' });
+        Toast.success('Task updated.');
+      } else {
+        data.createdBy = Auth.getSession()?.userId;
+        const created = DB.create('tasks', data);
+        ActivityLog.log({ module:'tasks', recordId:created.id, action:'create', note:'Task created' });
+        Toast.success('Task created.');
+      }
+      Drawer.close();
+      renderTasks();
+    }
+
+    function viewTask(id) {
+      const t = DB.find('tasks', id);
+      if (!t) return;
+      const users = DB.get('users');
+      const aName = users.find(u => u.id === t.assignedTo)?.name || 'Unassigned';
+      const cName = users.find(u => u.id === t.createdBy)?.name || 'System';
+
+      Modal.open({
+        title: 'Task Details', size: 'md',
+        content: `
+          <div class="mb-4">
+            <h3 style="margin:0 0 8px;font-size:1.25rem;">${escapeHtml(t.title)}</h3>
+            <div class="text-sm text-muted">Created by ${escapeHtml(cName)} on ${DateHelper.format(t.createdAt,'short')}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mb-6">
+            <div><label class="form-label text-muted">Status</label><div><span class="badge ${statusBadge[t.status]}">${t.status}</span></div></div>
+            <div><label class="form-label text-muted">Priority</label><div><span class="badge ${priorityBadge[t.priority]}">${t.priority}</span></div></div>
+            <div><label class="form-label text-muted">Assignee</label><div class="font-medium">${escapeHtml(aName)}</div></div>
+            <div><label class="form-label text-muted">Due Date</label><div class="font-medium">${DateHelper.format(t.dueDate,'short')}</div></div>
+          </div>
+          <div class="mb-4"><label class="form-label text-muted">Description</label>
+            <div style="white-space:pre-wrap;font-size:var(--text-sm);padding:var(--space-3);background:var(--bg-secondary);border-radius:var(--radius-md);">${escapeHtml(t.description||'No description provided.')}</div>
+          </div>
+        `,
+        footer: RBAC.can('tasks','edit') ? `
+          <button class="btn btn-secondary" onclick="Modal.close()">Close</button>
+          <button class="btn btn-primary" onclick="Modal.close(); openTaskForm('${t.id}')">Edit Task</button>
+        ` : false
+      });
+    }
+
+    function deleteTask(id) {
+      if (!RBAC.require('tasks', 'delete')) return;
+      Modal.confirm({ title: 'Delete Task', message: 'Delete this task permanently?', onConfirm: () => { DB.delete('tasks', id); Toast.success('Task deleted.'); renderTasks(); } });
+    }
+  </script>
+</body>
+</html>

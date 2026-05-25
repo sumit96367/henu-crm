@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HenuCRM Master Data - Manage terms, taxes, statuses, and system settings.">
+  <title>Master Data | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/animations.css">
+</head>
+<body>
+  <div id="sidebar"></div><div id="topbar"></div>
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Master Data</h1>
+        <div class="breadcrumb"><a href="../quick-links.html">Home</a><span class="separator">›</span><span class="current">Master Settings</span></div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" id="btnSaveMaster">Save Settings</button>
+      </div>
+    </div>
+
+    <div class="tab-nav" id="masterTabs">
+      <button class="tab-btn active" data-tab="tnc">Terms & Conditions</button>
+      <button class="tab-btn" data-tab="company">Company Info</button>
+    </div>
+
+    <!-- Terms & Conditions -->
+    <div class="tab-content active" id="tab-tnc">
+      <div class="card mb-6 max-w-4xl">
+        <div class="card-header"><h4>Default Terms & Conditions</h4></div>
+        <div class="card-body">
+          <p class="text-sm text-muted mb-6">Set the default Terms & Conditions that will be pre-filled when creating new Quotations, Sale Orders, and Invoices.</p>
+          <form id="tncForm">
+            <div class="form-group mb-6">
+              <label class="form-label font-bold">Quotations T&C</label>
+              <textarea class="form-control" id="mQuotations" rows="5" placeholder="Enter default terms for quotations..."></textarea>
+            </div>
+            <div class="form-group mb-6">
+              <label class="form-label font-bold">Sale Orders T&C</label>
+              <textarea class="form-control" id="mSaleOrders" rows="5" placeholder="Enter default terms for sale orders..."></textarea>
+            </div>
+            <div class="form-group mb-6">
+              <label class="form-label font-bold">Invoices T&C</label>
+              <textarea class="form-control" id="mInvoices" rows="5" placeholder="Enter default terms for invoices..."></textarea>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Company Info -->
+    <div class="tab-content" id="tab-company">
+      <div class="card mb-6 max-w-4xl">
+        <div class="card-header"><h4>Company Profile (For Documents)</h4></div>
+        <div class="card-body">
+          <p class="text-sm text-muted mb-6">This information will be displayed on generated PDFs (Invoices, Quotations, etc).</p>
+          <form id="companyForm">
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Company Name <span class="required">*</span></label><input type="text" class="form-control" id="cName" required></div>
+              <div class="form-group"><label class="form-label">GSTIN / Tax ID</label><input type="text" class="form-control" id="cGST"></div>
+            </div>
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="cEmail"></div>
+              <div class="form-group"><label class="form-label">Phone</label><input type="tel" class="form-control" id="cPhone"></div>
+            </div>
+            <div class="form-group"><label class="form-label">Company Address</label><textarea class="form-control" id="cAddress" rows="3"></textarea></div>
+            <div class="form-group"><label class="form-label">Website</label><input type="url" class="form-control" id="cWeb" placeholder="https://"></div>
+            
+            <h5 class="mt-6 mb-4">Bank Details (For Invoices)</h5>
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Bank Name</label><input type="text" class="form-control" id="cBank"></div>
+              <div class="form-group"><label class="form-label">Account Name</label><input type="text" class="form-control" id="cAccName"></div>
+            </div>
+            <div class="form-row form-row-2">
+              <div class="form-group"><label class="form-label">Account Number</label><input type="text" class="form-control" id="cAccNo"></div>
+              <div class="form-group"><label class="form-label">IFSC / Routing Code</label><input type="text" class="form-control" id="cIFSC"></div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../data/seed.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!RBAC.require('master', 'view')) {
+        document.querySelector('.main-content').innerHTML = '<div class="alert alert-danger">Access Denied. You do not have permission to view master settings.</div>';
+        return;
+      }
+      
+      Tabs.init('masterTabs');
+      
+      document.getElementById('btnSaveMaster').addEventListener('click', saveMasterSettings);
+      RBAC.hideIfCannot('master', 'edit', '#btnSaveMaster');
+
+      loadMasterSettings();
+    });
+
+    function loadMasterSettings() {
+      // T&C
+      const tnc = DB.getObject('master_tnc') || {
+        quotation: '1. Quotation valid for 15 days.\n2. 50% advance payment required.',
+        saleOrder: '1. Standard delivery within 7-10 business days.\n2. Goods once sold will not be taken back.',
+        invoice: '1. Payment due upon receipt.\n2. Late payment subject to 1.5% interest per month.'
+      };
+      document.getElementById('mQuotations').value = tnc.quotation || '';
+      document.getElementById('mSaleOrders').value = tnc.saleOrder || '';
+      document.getElementById('mInvoices').value = tnc.invoice || '';
+
+      // Company Info
+      const comp = DB.getObject('master_company') || {
+        name: 'Henu Corp', gst: '22AAAAA0000A1Z5', email: 'hello@henucorp.com', phone: '+91 9876543210',
+        address: '123 Business Park, Tech City', web: 'https://henucorp.com',
+        bank: 'HDFC Bank', accName: 'Henu Corp', accNo: '123456789012', ifsc: 'HDFC0001234'
+      };
+      document.getElementById('cName').value = comp.name || '';
+      document.getElementById('cGST').value = comp.gst || '';
+      document.getElementById('cEmail').value = comp.email || '';
+      document.getElementById('cPhone').value = comp.phone || '';
+      document.getElementById('cAddress').value = comp.address || '';
+      document.getElementById('cWeb').value = comp.web || '';
+      document.getElementById('cBank').value = comp.bank || '';
+      document.getElementById('cAccName').value = comp.accName || '';
+      document.getElementById('cAccNo').value = comp.accNo || '';
+      document.getElementById('cIFSC').value = comp.ifsc || '';
+    }
+
+    function saveMasterSettings() {
+      if (!RBAC.require('master', 'edit')) return;
+
+      const tnc = {
+        quotation: document.getElementById('mQuotations').value.trim(),
+        saleOrder: document.getElementById('mSaleOrders').value.trim(),
+        invoice: document.getElementById('mInvoices').value.trim()
+      };
+
+      const comp = {
+        name: document.getElementById('cName').value.trim(),
+        gst: document.getElementById('cGST').value.trim(),
+        email: document.getElementById('cEmail').value.trim(),
+        phone: document.getElementById('cPhone').value.trim(),
+        address: document.getElementById('cAddress').value.trim(),
+        web: document.getElementById('cWeb').value.trim(),
+        bank: document.getElementById('cBank').value.trim(),
+        accName: document.getElementById('cAccName').value.trim(),
+        accNo: document.getElementById('cAccNo').value.trim(),
+        ifsc: document.getElementById('cIFSC').value.trim()
+      };
+
+      if (!comp.name) {
+        Toast.warning('Company Name is required.');
+        return;
+      }
+
+      DB.setObject('master_tnc', tnc);
+      DB.setObject('master_company', comp);
+      
+      ActivityLog.log({ module: 'master', action: 'update', note: 'Updated Master Settings' });
+      Toast.success('Master settings saved successfully!');
+    }
+  </script>
+</body>
+</html>
