@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Billing Display Settings — HenuCRM Super Admin">
+  <title>Billing Display Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .config-btn {
+      background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+      color: white;
+      border: none;
+      padding: 16px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+    .config-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px -2px rgba(37, 99, 235, 0.3);
+      background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+    }
+    .config-btn:active {
+      transform: translateY(0);
+    }
+    
+    /* Mega Modal Styles */
+    .sa-modal-body { max-height: 75vh; overflow-y: auto; padding-right: 10px; }
+    .inv-sec-title {
+      font-size: 18px; 
+      font-weight: 700; 
+      border-bottom: 1px solid var(--sa-border); 
+      padding-bottom: 8px; 
+      margin-bottom: 20px; 
+      margin-top: 20px; 
+    }
+    .inv-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    .inv-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .inv-cb-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 8px;}
+    .inv-cb-wrap input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+    .btn-invoice-link {
+      background: #4F46E5;
+      color: white;
+      border: none;
+      padding: 5px 15px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      float: right;
+    }
+  </style>
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Billing Display Settings</h1>
+        <p class="sa-page-subtitle">Configure module display settings with exact specific fields per module</p>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-panel-body">
+        <div class="config-grid">
+          <button class="config-btn" data-type="Sales">Sales Settings</button>
+          <button class="config-btn" data-type="Periodic">Periodic Settings</button>
+          <button class="config-btn" data-type="Sale Order">Sale Order Settings</button>
+          <button class="config-btn" data-type="Challan">Challan Settings</button>
+
+          <button class="config-btn" data-type="Quotation">Quotation Settings</button>
+          <button class="config-btn" data-type="Attendance System">Attendance System Settings</button>
+          <button class="config-btn" data-type="Purchase">Purchase Settings</button>
+          <button class="config-btn" data-type="Purchase Order">Purchase Order Settings</button>
+
+          <button class="config-btn" data-type="Purchase GRN Order">Purchase GRN Order Settings</button>
+          <button class="config-btn" data-type="Item">Item Settings</button>
+          <button class="config-btn" data-type="Service">Service Settings</button>
+          <button class="config-btn" data-type="BOM">BOM Settings</button>
+
+          <button class="config-btn" data-type="Customer">Customer Settings</button>
+          <button class="config-btn" data-type="Supplier">Supplier Settings</button>
+          <button class="config-btn" data-type="Notification">Notification Settings</button>
+          <button class="config-btn" data-type="Project">Project Settings</button>
+
+          <button class="config-btn" data-type="Contractor">Contractor Settings</button>
+          <button class="config-btn" data-type="Whatsapp">Whatsapp Settings</button>
+          <button class="config-btn" data-type="Other">Other Setting</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('config-settings');
+      document.getElementById('saPageTitle').textContent = 'Billing Display Settings';
+
+      document.querySelectorAll('.config-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const type = e.target.getAttribute('data-type');
+          openMegaModal(type);
+        });
+      });
+    });
+
+    const fieldMap = {
+      "Quotation": [
+        "Quotation Copy", "Address", "Advance Paid", "Additional Info", "Alt Unit", "Amount", "Amount After Discount", "Barcode", "Balance Amount", "Bill Date", "Bill No", "Bill Type", "Color", "Credit", "Current Stock", "Customer Name", "Delivery Date", "Discount", "Discount Amount", "Discount Percentage", "Extra Discount", "Forwarding Charges", "Freight Charges", "Grand Total", "GST Total", "GST Type", "HSN", "Insurance Charges", "Invoice History", "Item Centre", "Item Code", "Item Description", "Item Name", "Item Total Quantity", "Mobile No", "More", "More Details", "MRP", "Other Charges", "Our Price", "Packing Charges", "Part Code", "Payment Details", "Payment Mode", "POS", "Price", "Quantity", "Quotation Date", "Receivable", "Received", "Ref No", "Remarks", "Report Heading", "Return", "Sale Amount", "Sale Type", "Search Bill No", "Size", "SKU", "Taxable Amount", "Tax Details", "Total Amount", "Total Quantity", "Total Tax", "Unit", "ZipCode", "Delivery Period", "Rack No", "MFG Date", "Expiry Date", "Term & Condition", "Payment Terms"
+      ],
+      "Challan": [
+        "Challan Copy", "Category", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Address", "Alt Unit", "Amount After Discount", "Balance Amt", "Bill No", "Bill Date", "Color", "Credit", "Customer Name", "Current Stock", "Delivery Date", "Discount Amount", "Discount Percentage", "Extra Discount", "Freight Charges", "Forwarding Charges", "GST Total", "Grand Total", "Insurance Charges", "SKU", "Item Name", "Mobile No", "MRP", "Other Charges", "Our Price", "Packing Charges", "Pos", "Qty", "Receivable", "Received", "Return", "Sale Type", "Save With Eway Bill", "Search Bill No", "Size", "Taxable Amount", "Tax Details", "Total Amount", "Total Quantity", "Total Tax", "Unit", "Term & Condition", "Payment Terms"
+      ],
+      "Sale Order": [
+        "Sale Order Copy", "Category", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Business Type", "MobileNo", "Customer Name", "Address", "Pos", "SaleType", "BillNo", "BillDate", "DeliveryDate", "SrchBillNo", "Credit", "ZipCode", "Item Name", "Unit", "AltUnit", "Color", "Size", "CurrentStk", "ItemCode", "Qty", "OurPrice", "MRP", "DiscPer", "DiscAmt", "AmountAfterDiscount", "TaxableAmount", "Payment Mode", "RefNo", "Amount", "PaymentDet", "TaxDet", "Total Quantity", "TotAmt", "ExtDisc", "Discount", "GST Total", "TotTax", "Receivable", "BalAmt", "Received", "Retrn", "GrandTot", "Freight Charges", "Insurance Charges", "Packing Charges", "Forwarding Charges", "Other Charges", "Batch Number", "IMEI Number", "Serial No", "Part Code", "SKU", "Rack No", "MFG Date", "Expiry Date", "Term & Condition", "Payment Terms"
+      ],
+      "Periodic": [
+        "Advance Paid", "Address", "Alt Unit", "Amount", "AvailCash", "Additional Info", "Barcode", "Balance Amount", "Batch Number", "Bill Type", "Branch", "Business Type", "Color", "Challan", "Credit", "Credit Adjustment", "Credit Limit and Dues", "Category", "Customer Group", "Currency", "Current Stock", "Customer Name", "Price Type", "Display Name", "Discount", "Discount Percentage", "Discount Amount", "Drug License Number", "Dues", "Expire Date", "ExtDisc", "Eway Bill", "Forwarding Charges", "Freight Charges", "Gross Amount", "Grand Total", "GST Type", "GST Total", "HSN", "IMEI Number", "Insurance Charges", "Invoice History", "Invoice No", "Invoice Date", "Item Centre", "Item Description", "Item Name", "Manufacturing Date", "More", "More Details", "MRP", "MobileNo", "OnlineOrder", "Other Charges", "Our Price", "Opening Cash", "Payment Details", "Packing Charges", "Part Code", "ERP Code", "Price", "Purchase Price", "Payment Mode", "POS", "Quantity", "Quantity In Single Unit", "Quotation", "Rack No", "Receivable", "Received", "Retrn", "RefNo", "Remarks", "Sale Amount", "Sale Type", "Sales Type", "Sale Order", "Sale on Finance", "Save With E-Invoicing", "Save With Eway Bill", "Search Bill No", "Serial No", "Ship To", "Size", "SKU", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Supply Type", "Total Qty", "Total Quantity in Units", "Table", "Taxable Amount", "Transport Vehicle No", "Today Sale", "Tax Details", "Total Quantity", "Total Amount", "Total Tax", "Unit", "Zipcode", "Send to Final Settlement", "Billing Address", "Ship To Address"
+      ],
+      "Sales": [
+        "Sale Copy", "Advance Paid", "Address", "Alt Unit", "Amount", "AvailCash", "Additional Info", "Barcode", "Balance Amount", "Batch Number", "Bill Type", "Branch", "Business Type", "Color", "Challan", "Credit", "Credit Adjustment", "Credit Limit and Dues", "Category", "Customer Group", "Currency", "Current Stock", "Customer Name", "Price Type", "Display Name", "Discount", "Discount Percentage", "Discount Amount", "Drug License Number", "Dues", "Expire Date", "ExtDisc", "Eway Bill", "Forwarding Charges", "Freight Charges", "Gross Amount", "Grand Total", "GST Type", "GST Total", "HSN", "IMEI Number", "Insurance Charges", "Invoice History", "Invoice No", "Invoice Date", "Item Centre", "Item Description", "Item Name", "Manufacturing Date", "More", "More Details", "MRP", "MobileNo", "Opening Cash", "OnlineOrder", "Other Charges", "Our Price", "ERP Code", "Payment Details", "Packing Charges", "Part Code", "POS", "Price", "Purchase Price", "Payment Mode", "Rack No", "Quantity", "Quantity In Single Unit", "Quotation", "RefNo", "Receivable", "Received", "Retrn", "Remarks", "Sale Amount", "Sale Type", "Sales Type", "Sale Order", "Sale on Finance", "Save With E-Invoicing", "Save With Eway Bill", "Search Bill No", "Serial No", "Ship To", "Size", "SKU", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Supply Type", "Total Qty", "Total Quantity in Units", "Table", "Taxable Amount", "Transport Vehicle No", "Today Sale", "Tax Details", "Total Quantity", "Total Amount", "Total Tax", "Unit", "Zipcode", "Send to Final Settlement", "Billing Address", "Ship To Address", "Term & Condition", "Payment Terms"
+      ],
+      "Attendance System": [
+        "Item", "Service", "BOM", "AMC", "License Form", "Customer Group", "Customer", "Site Name", "Service Type (AMC)", "Quantity", "Daily Charge", "Monthly Charge", "Quarterly Charge", "Half Yearly Charge", "Yearly Charge", "Rent", "No. of Guests", "No. of Rooms", "From Date & Time", "To Date & Time", "Check In Date & Time", "Check Out Date & Time", "Refer by", "Name of Agent", "Groups Attribute", "Remark", "Item (AMC)", "Service (AMC)"
+      ],
+      "Purchase": [
+        "Purchase Copy", "Advance Paid", "Alt Unit", "Avg Purchase Price", "Balance Amt", "Barcode", "Base Price", "Base Price GST", "Batch Number", "Bill No.", "Bill Date", "Category", "Color", "Com Disc", "Currency", "Deal", "Debit Adjustment", "Discount", "Due Date", "EX Disc", "Expire Date", "Freight Charges", "Forwarding Charges", "Grand Total", "GRN Number", "GST Amount", "GST Per", "GST Type", "Tax Type", "Insurance Charges", "Invoice History", "Item Name", "Item Centre", "L&D Disc", "Manufacturing Date", "Mobile No.", "MRP", "MRP Disc", "MRP Disc (%)", "Our Price", "Other Charges", "Packing Charges", "Payment Mode", "Payment Details", "PO Number", "POS", "Price", "Project Name", "PR Discount (%)", "PR Discount", "PR Rate", "Purchase Type", "Qty", "Rack No", "Received Amt", "Ref No", "Ref Date", "Remarks", "Search", "Serial No.", "Size", "Supplier", "Supplier Invoice No.", "Supplier Invoice Date", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Tax Details", "SC Discount", "Tax Amount", "TCS", "Total Amount", "Total Qty", "Total Tax", "Total", "Total GST", "Unit", "Unit Type", "Validity", "Part Code", "Term & Condition", "Payment Terms"
+      ],
+      "Purchase Order": [
+        "Category", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "SupplierName", "MobileNo", "BillNo", "BillDate", "ExpectedDate", "Barcode", "Item Name", "Description", "Project Name", "Unit", "Color", "Size", "Qty", "Base Price", "PR Rate", "PR Discount (%)", "PR Discount", "Total", "UnitType", "Discount", "Total GST", "TCS", "Freight Charges", "Insurance Charges", "Packing Charges", "Forwarding Charges", "Other Charges", "Amount", "Total Tax", "Received Amt", "BalAmt", "GrandTotal", "Additional Info", "Delivery Period", "Part Code", "SKU", "Term & Condition", "Payment Terms"
+      ],
+      "Purchase GRN Order": [
+        "SupplierName", "MobileNo", "BillNo", "BillDate", "ExpectedDate", "Barcode", "Item Name", "Project Name", "Unit", "Color", "Size", "Qty", "Price", "Total", "UnitType", "Discount", "Total GST", "TCS", "Freight Charges", "Insurance Charges", "Packing Charges", "Forwarding Charges", "Other Charges", "Amount", "Total Tax", "Received Amt", "BalAmt", "GrandTotal"
+      ],
+      "Item": [
+        "Alternate Unit", "Barcode", "Base Price", "Business Type", "Category", "Color", "Comment", "Company Name", "Delivery In Days", "Description", "Discount", "Discount on MRP", "Display Name", "Group", "GST", "HSN", "In Stock", "Item Code", "Item Group", "Item Measurement", "Item Name", "Minimum Rack Stock", "Minimum Stock", "Min Sale Price", "Min Sale Price margin (%)", "Multi Level Discount", "MRP", "Part Code", "Purchase Details", "Purchase Price", "Rack", "Sale Price", "Sale Without Purchase", "Sales Margin", "Sales Margin Criteria", "Sales Price", "Shipping Charge", "Size", "SKU", "Status", "Suppliers", "Supplier SKU", "Sub Category", "Sub Sub Category", "Sub Sub Sub Category", "Tax Category", "Unit", "Qty in Alternate Single Unit", "Alternate Single Unit Measurement", "Price Type (MRP or Own Price)", "Item Name in Other Language", "Manufacturing Date", "Expire Date", "AMC", "Opening Stock", "Opening Amount"
+      ],
+      "Notification": [
+        "Customer Due Payment", "Anniversary", "Near Expired Stock_INPUT", "Supplier Due Payment", "Minimum Stock", "Birthday", "Online Orders"
+      ],
+      "BOM": [
+        "Add Material", "Unit", "Barcode", "Delivery In Days", "HSN / Item Code", "Base Price", "Sales Margin Criteria", "Room Type", "Part Code", "Batch Button", "Allow Negative Stock", "Alt. Unit", "Business Type", "Discount", "Item Group", "MRP", "Tax Category", "Price Type (Own Price)", "MFG Date", "Current Stock", "Item Name", "Color", "Category", "Extra Expense", "Item Type", "Sale Price", "Room Category", "Quantity", "Expiry Date", "AMC", "SKU", "Size", "Company Sr. No.", "GST", "Machine Sr. No.", "Sales Margin", "Room Number", "Rack No.", "Amount"
+      ],
+      "Service": [
+        "Barcode", "Delivery In Days", "Display Name", "Item Group", "Sales Margin Criteria", "Start Date", "Purchase Service", "Base Price", "Description", "End Date", "Item Name", "Sale Price", "Tax Category", "AMC", "Business Type", "Discount", "GST", "MRP", "Sales Price", "Time", "Category", "Discount on MRP", "SAC Code", "Sales Margin", "SKU", "Price Type (MRP or Own Price)"
+      ],
+      "Whatsapp": [
+        "Whatsapp Message", "Whatsapp Sharing"
+      ],
+      "Project": [
+        "Company Name", "State", "Site Contact No.", "Project Category 2", "Sanction No.", "Project Address", "Plot Area", "Plot Specification", "Project Name", "City", "Architect", "Project Cost", "Sanction Date", "RERA Reg. No.", "Buildup Area", "Upload Documents", "Item Group", "Job No.", "Architect No.", "Project Status", "Start Date", "RERA Reg. Date", "Carpet Area", "Country", "Project In-Charge", "Project Category 1", "Project Completion Date", "Finish Date", "RERA End Date", "Saleable Area"
+      ],
+      "Supplier": {
+        "Supplier Details": [
+          "Aadhar No.", "Country", "Mobile No.", "Opening Balance", "Service Tax No.", "ZIP Code", "Supplier Type", "Currency", "Bank Account Name", "Document Type", "Address", "Email", "WhatsApp No.", "Pan No.", "State", "Drug License No.", "Website", "Organization Type", "Credit Days", "Bank Account No.", "Upload Documents", "City", "GSTIN No.", "Office No.", "Remarks", "Supplier Name", "Registration Date", "Item Group", "Item Categories", "Credit Limit", "IFSC Code"
+        ],
+        "Contact Person Details": [
+          "Contact Person Mobile No.", "Designation", "Person Name"
+        ]
+      },
+      "Customer": {
+        "Customer Details": ["Company Name"],
+        "General Details": [
+          "Area Wise", "Birthday", "Bride Name", "Credit Days", "Customer Mobile No.", "Customer Aadhar No.", "Customer State", "Customer ZIP Code", "Multiple Address", "Sales Person", "Anniversary", "Birthday Person Name", "Consignee Same As Customer", "Credit Limit", "Customer Email", "Customer PAN No.", "Customer City", "Drug License No.", "Opening Balance", "Currency", "Billing Address", "Bride Groom Name", "Copy Address", "Customer Name", "Customer GSTIN No.", "Customer Country", "Customer Address", "Group Name", "Route", "Customer Name (Other Language)"
+        ],
+        "Transport Details": [
+          "Destination Place", "Transport ZIP Code", "Distance In KM", "Mode Of Transport"
+        ],
+        "Consignee Details": [
+          "Consignee Aadhar No.", "Consignee Copy Address", "Consignee GSTIN No.", "Consignee Other Address", "Consignee State", "Consignee Address", "Consignee Country", "Consignee Mobile No", "Consignee Pan No.", "Consignee City", "Consignee Email", "Consignee Name", "Consignee Pin Code"
+        ],
+        "Contact Person Details": [
+          "Contact Person Mobile No.", "Designation", "Person Name"
+        ]
+      },
+      "Contractor": {
+        "Contractor Details": [
+          "Aadhaar No.", "City", "GSTIN No.", "Office No.", "Multiple Address", "State", "Drug License Number", "Contractor Type", "Currency", "Bank Account Name", "Document Type", "PAN No.", "Country", "Mobile No.", "Opening Balance", "Registration Date", "Contractor Name", "Website", "Organization Type", "Credit Days", "Bank Account No.", "Upload Documents", "Address", "e-mail", "WhatsApp No.", "Remarks", "Service Tax No.", "ZIP Code", "Contractor Group", "Item Categories", "Credit Limit", "IFSC Code"
+        ],
+        "Contact Person Details": [
+          "Mobile No.", "Designation", "Person Name"
+        ]
+      }
+    };
+
+    function genCb(label) {
+      if (label.endsWith('_INPUT')) {
+        const realLabel = label.replace('_INPUT', '');
+        return `<div style="display:flex;align-items:center;gap:10px;"><label class="inv-cb-wrap" style="margin:0;"><input type="checkbox"> ${realLabel}</label><input type="number" value="0" class="sa-input" style="width:60px;padding:2px 5px;height:24px;"></div>`;
+      }
+      // randomly check some based on string length to simulate real data
+      const checked = (label.length % 3 === 0 || label.length % 5 === 0) ? 'checked' : '';
+      return `<label class="inv-cb-wrap"><input type="checkbox" ${checked}> ${label}</label>`;
+    }
+
+    function openMegaModal(type) {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      let checkboxesHtml = '';
+      
+      if (type === 'Other') {
+        checkboxesHtml = `
+          <div class="inv-sec-title">Other Details</div>
+          <div style="display:flex; align-items:center; gap:20px; margin-bottom:40px; margin-top:20px;">
+            <span style="font-size:14px;font-weight:600;">Round to Decimal Places</span>
+            <select class="sa-select" style="width:100px;">
+              <option>0</option>
+              <option>1</option>
+              <option selected>2</option>
+              <option>3</option>
+              <option>4</option>
+            </select>
+          </div>
+        `;
+      } else {
+        let targetFields = fieldMap[type] || ["Standard Field 1", "Standard Field 2", "Standard Field 3"];
+        if (Array.isArray(targetFields)) {
+          checkboxesHtml = `<div class="inv-sec-title">${type === 'Project' ? 'Project Setting' : type} Details</div><div class="inv-grid-4">${targetFields.map(f => genCb(f)).join('')}</div>`;
+        } else {
+          // Handle object with sections (e.g. Customer, Supplier)
+          for (const [section, fields] of Object.entries(targetFields)) {
+            checkboxesHtml += `<div class="inv-sec-title" style="margin-top:25px;">${section} <input type="checkbox" checked style="margin-left:10px;"></div>`;
+            checkboxesHtml += `<div class="inv-grid-4" style="margin-bottom:20px;">${fields.map(f => genCb(f)).join('')}</div>`;
+          }
+        }
+      }
+
+      let specialItemHeader = '';
+      if (type === 'Item') {
+        specialItemHeader = `
+          <div style="display:flex; align-items:center; gap:30px; margin-bottom:20px; background:rgba(0,0,0,0.1); padding:10px; border-radius:6px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:13px;font-weight:600;">Item name character limit</span>
+              <input type="number" value="20" class="sa-input" style="width:70px; padding:4px 8px;">
+            </div>
+            ${genCb('Item Copy')}
+            ${genCb('Allow Negative Stock')}
+            ${genCb('Amazon ASIN')}
+          </div>
+        `;
+      }
+
+      SAModal.open({
+        title: `CREATE & UPDATE <button class="btn-invoice-link" onclick="window.location.href='invoice-settings.html'">Invoice Settings</button>`,
+        size: 'xl',
+        confirmText: 'Save',
+        cancelText: 'Cancel',
+        confirmClass: 'sa-btn-success',
+        cancelClass: 'sa-btn-danger',
+        content: `
+          <div class="inv-grid-2">
+            <div class="sa-form-group">
+              <label class="sa-label">Companies</label>
+              <select class="sa-select">${opts}</select>
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Branches</label>
+              <select class="sa-select"><option>All Branches</option></select>
+            </div>
+          </div>
+          
+          ${specialItemHeader}
+
+          ${checkboxesHtml}
+        `,
+        onConfirm: () => {
+          SAToast.success(`${type} Display Settings saved!`);
+          SAModal.close();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Departments — HenuCRM Super Admin">
+  <title>Departments | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+  <main class="sa-main">
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Departments</h1>
+        <p class="sa-page-subtitle">Manage departments within company branches</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="deptCompanyFilter" style="width:auto;min-width:180px;" onchange="onCompanyChange()">
+          <option value="">All Companies</option>
+        </select>
+        <select class="sa-select" id="deptBranchFilter" style="width:auto;min-width:160px;" onchange="renderDepts()">
+          <option value="">All Branches</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" id="addDeptBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Department
+        </button>
+      </div>
+    </div>
+    <div class="sa-panel">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">All Departments</div>
+        <div style="font-size:12px;color:var(--sa-text-muted);" id="deptCount">—</div>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table">
+          <thead>
+            <tr><th>Department</th><th>Company</th><th>Branch</th><th>Head</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="deptTableBody">
+            <tr><td colspan="6" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('departments');
+      document.getElementById('saPageTitle').textContent = 'Departments';
+      populateFilters();
+      renderDepts();
+      document.getElementById('addDeptBtn').addEventListener('click', openAddModal);
+    });
+
+    function populateFilters() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('deptCompanyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function onCompanyChange() {
+      const companyId = document.getElementById('deptCompanyFilter').value;
+      const sel       = document.getElementById('deptBranchFilter');
+      sel.innerHTML   = '<option value="">All Branches</option>';
+      if (companyId) {
+        const getFn   = DB._getAll || DB.get;
+        const branches = getFn('branches').filter(b => b.companyId === companyId && b.status !== 'deleted');
+        branches.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = b.name;
+          sel.appendChild(opt);
+        });
+      }
+      renderDepts();
+    }
+
+    function renderDepts() {
+      const getFn     = DB._getAll || DB.get;
+      const companyId = document.getElementById('deptCompanyFilter').value;
+      const branchId  = document.getElementById('deptBranchFilter').value;
+      let depts       = getFn('departments').filter(d => d.status !== 'deleted');
+      const companies = getFn('companies');
+      const branches  = getFn('branches');
+      const users     = getFn('users');
+
+      if (companyId) depts = depts.filter(d => d.companyId === companyId);
+      if (branchId)  depts = depts.filter(d => d.branchId  === branchId);
+
+      document.getElementById('deptCount').textContent = `${depts.length} departments`;
+
+      const tbody = document.getElementById('deptTableBody');
+      if (!depts.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="sa-table-empty">No departments found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = depts.map(d => {
+        const company = companies.find(c => c.id === d.companyId);
+        const branch  = branches.find(b => b.id === d.branchId);
+        const head    = d.headUserId ? users.find(u => u.id === d.headUserId) : null;
+        return `<tr>
+          <td style="font-weight:600;">${escapeHtml(d.name)}</td>
+          <td style="font-size:12px;color:var(--sa-text-muted);">${escapeHtml(company?.name || '—')}</td>
+          <td style="font-size:12px;">${escapeHtml(branch?.name || '—')}</td>
+          <td style="font-size:12px;">${escapeHtml(head?.name || '—')}</td>
+          <td><span class="sa-status-badge status-${d.status}">${d.status.toUpperCase()}</span></td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="openEditModal('${d.id}')">Edit</button>
+              <button class="sa-btn sa-btn-danger sa-btn-xs" onclick="deleteDept('${d.id}','${escapeHtml(d.name).replace(/'/g,"\\'")}')">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      SAModal.open({
+        title: '🏬 Add Department',
+        confirmText: 'Create',
+        content: `
+          <div class="sa-form-group">
+            <label class="sa-label">Company <span class="req">*</span></label>
+            <select class="sa-select" id="adCompany" onchange="loadBranchesForModal(this.value)">
+              <option value="">Select company...</option>${opts}
+            </select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Branch <span class="req">*</span></label>
+            <select class="sa-select" id="adBranch">
+              <option value="">Select branch...</option>
+            </select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Department Name <span class="req">*</span></label>
+            <input type="text" class="sa-input" id="adName" placeholder="Sales, Support, HR...">
+          </div>
+          <div id="adErrors" style="color:var(--sa-danger);font-size:12px;"></div>`,
+        onConfirm: () => {
+          const result = DepartmentService.create({
+            companyId: document.getElementById('adCompany').value,
+            branchId:  document.getElementById('adBranch').value,
+            name:      document.getElementById('adName').value.trim()
+          });
+          if (result.success) {
+            SAToast.success(`Department "${result.dept.name}" created!`);
+            SAModal.close();
+            renderDepts();
+          } else {
+            document.getElementById('adErrors').innerHTML = result.errors.join('<br>');
+          }
+        }
+      });
+    }
+
+    function loadBranchesForModal(companyId) {
+      const getFn   = DB._getAll || DB.get;
+      const sel     = document.getElementById('adBranch');
+      if (!sel) return;
+      const branches = getFn('branches').filter(b => b.companyId === companyId && b.status !== 'deleted');
+      sel.innerHTML  = '<option value="">Select branch...</option>' +
+        branches.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+    }
+
+    function openEditModal(deptId) {
+      const getFn = DB._getAll || DB.get;
+      const d     = getFn('departments').find(d => d.id === deptId);
+      if (!d) return;
+
+      SAModal.open({
+        title: `✏️ Edit — ${escapeHtml(d.name)}`,
+        confirmText: 'Save',
+        content: `
+          <div class="sa-form-group">
+            <label class="sa-label">Department Name</label>
+            <input type="text" class="sa-input" id="edName" value="${escapeHtml(d.name)}">
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Status</label>
+            <select class="sa-select" id="edStatus">
+              <option value="active"   ${d.status==='active'?'selected':''}>Active</option>
+              <option value="inactive" ${d.status==='inactive'?'selected':''}>Inactive</option>
+            </select>
+          </div>`,
+        onConfirm: () => {
+          DepartmentService.update(deptId, {
+            name:   document.getElementById('edName').value.trim(),
+            status: document.getElementById('edStatus').value
+          });
+          SAToast.success('Department updated!');
+          SAModal.close();
+          renderDepts();
+        }
+      });
+    }
+
+    function deleteDept(id, name) {
+      SAModal.open({
+        title: '🗑️ Delete Department',
+        size: 'sm',
+        confirmText: 'Delete',
+        confirmClass: 'sa-btn-danger',
+        content: `<p>Delete department <strong>${escapeHtml(name)}</strong>?</p>`,
+        onConfirm: () => {
+          DepartmentService.delete(id);
+          SAToast.success('Department deleted');
+          SAModal.close();
+          renderDepts();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Audit Log — HenuCRM Super Admin">
+  <title>Audit Log | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Audit Log</h1>
+        <p class="sa-page-subtitle">Complete activity trail across all companies and Super Admin actions</p>
+      </div>
+      <div class="sa-page-actions">
+        <button class="sa-btn sa-btn-ghost sa-btn-sm" onclick="exportLogs()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="sa-panel sa-mb-4">
+      <div class="sa-filter-bar">
+        <div class="sa-search">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="logSearch" placeholder="Search logs...">
+        </div>
+        <select class="sa-select" id="logCompanyFilter">
+          <option value="">All Companies</option>
+          <option value="_global">Global (SA-only)</option>
+        </select>
+        <select class="sa-select" id="logActionFilter" style="min-width:160px;">
+          <option value="">All Actions</option>
+          <option value="SA_LOGIN">SA Login</option>
+          <option value="SA_LOGOUT">SA Logout</option>
+          <option value="COMPANY_CREATED">Company Created</option>
+          <option value="COMPANY_UPDATED">Company Updated</option>
+          <option value="COMPANY_SUSPENDED">Company Suspended</option>
+          <option value="COMPANY_DELETED">Company Deleted</option>
+          <option value="PLAN_ASSIGNED">Plan Assigned</option>
+          <option value="SUBSCRIPTION_RENEWED">Subscription Renewed</option>
+          <option value="SUBSCRIPTION_EXPIRED">Subscription Expired</option>
+          <option value="IMPERSONATION_START">Impersonation Start</option>
+          <option value="IMPERSONATION_END">Impersonation End</option>
+          <option value="BRANCH_CREATED">Branch Created</option>
+          <option value="USER_DISABLED">User Disabled</option>
+        </select>
+        <input type="date" class="sa-input" id="logFrom" style="width:auto;" title="From date">
+        <input type="date" class="sa-input" id="logTo"   style="width:auto;" title="To date">
+        <button class="sa-btn sa-btn-ghost sa-btn-sm" onclick="clearFilters()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Log Table -->
+    <div class="sa-panel">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">Activity Log</div>
+        <div style="font-size:12px;color:var(--sa-text-muted);" id="logCount">—</div>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Details</th>
+              <th>Performed By</th>
+              <th>Role</th>
+              <th>Company</th>
+              <th>Impersonating</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody">
+            <tr><td colspan="7" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sa-pagination" id="logPagination"></div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    const PAGE_SIZE = 20;
+    let currentPage = 1;
+    let allLogs     = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('activity');
+      document.getElementById('saPageTitle').textContent = 'Audit Log';
+
+      populateCompanyFilter();
+      loadLogs();
+
+      ['logSearch','logActionFilter','logFrom','logTo'].forEach(id => {
+        document.getElementById(id).addEventListener('input', debounce(() => { currentPage=1; renderTable(); }, 250));
+      });
+      document.getElementById('logCompanyFilter').addEventListener('change', () => { currentPage=1; renderTable(); });
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies');
+      const sel       = document.getElementById('logCompanyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function loadLogs() {
+      allLogs = SuperAudit.getAll({});
+      renderTable();
+    }
+
+    function renderTable() {
+      const search    = document.getElementById('logSearch').value.toLowerCase().trim();
+      const companyId = document.getElementById('logCompanyFilter').value;
+      const action    = document.getElementById('logActionFilter').value;
+      const from      = document.getElementById('logFrom').value;
+      const to        = document.getElementById('logTo').value;
+
+      let filtered = allLogs;
+      if (search) filtered = filtered.filter(l =>
+        (l.details || '').toLowerCase().includes(search) ||
+        (l.performedByName || '').toLowerCase().includes(search) ||
+        (l.action || '').toLowerCase().includes(search));
+      if (companyId === '_global') filtered = filtered.filter(l => !l.companyId);
+      else if (companyId)         filtered = filtered.filter(l => l.companyId === companyId);
+      if (action) filtered = filtered.filter(l => l.action === action);
+      if (from)   filtered = filtered.filter(l => l.timestamp >= from);
+      if (to)     filtered = filtered.filter(l => l.timestamp <= to + 'T23:59:59');
+
+      document.getElementById('logCount').textContent = `${filtered.length} entries`;
+
+      const total      = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      currentPage      = Math.min(currentPage, totalPages);
+      const page       = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
+
+      const tbody  = document.getElementById('logTableBody');
+      const getFn  = DB._getAll || DB.get;
+      const companies = getFn('companies');
+
+      if (!page.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="sa-table-empty">No log entries found</td></tr>';
+        document.getElementById('logPagination').innerHTML = '';
+        return;
+      }
+
+      const actionColors = {
+        'SA_LOGIN': '#10B981', 'SA_LOGOUT': '#6B7280',
+        'COMPANY_CREATED': '#6366F1', 'COMPANY_DELETED': '#EF4444',
+        'COMPANY_SUSPENDED': '#F59E0B', 'PLAN_ASSIGNED': '#3B82F6',
+        'IMPERSONATION_START': '#F59E0B', 'IMPERSONATION_END': '#9CA3AF',
+        'SUBSCRIPTION_EXPIRED': '#EF4444', 'SUBSCRIPTION_RENEWED': '#10B981'
+      };
+
+      tbody.innerHTML = page.map(l => {
+        const aColor    = actionColors[l.action] || 'var(--sa-text-muted)';
+        const company   = l.companyId
+          ? (companies.find(c => c.id === l.companyId)?.name || l.companyId.substring(0,8)+'...')
+          : '—';
+        const impComp   = l.impersonating?.companyName || '';
+
+        return `<tr>
+          <td>
+            <span class="sa-action-badge" style="color:${aColor};border-left:2px solid ${aColor};">
+              ${escapeHtml(l.action)}
+            </span>
+          </td>
+          <td style="max-width:250px;">
+            <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;" title="${escapeHtml(l.details || '')}">
+              ${escapeHtml(l.details || '—')}
+            </div>
+          </td>
+          <td style="font-size:12px;">${escapeHtml(l.performedByName || '—')}</td>
+          <td>
+            <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:${l.performerRole==='super_admin'?'var(--sa-gold)':'var(--sa-text-muted)'};">
+              ${escapeHtml(l.performerRole || '—')}
+            </span>
+          </td>
+          <td style="font-size:12px;color:var(--sa-text-muted);">${escapeHtml(company)}</td>
+          <td style="font-size:11px;color:${impComp?'var(--sa-warning)':'var(--sa-text-dim)'};">
+            ${impComp ? `⚡ ${escapeHtml(impComp)}` : '—'}
+          </td>
+          <td style="font-size:11px;color:var(--sa-text-muted);white-space:nowrap;">
+            ${new Date(l.timestamp).toLocaleString()}
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Pagination
+      const pag    = document.getElementById('logPagination');
+      const start  = (currentPage-1)*PAGE_SIZE + 1;
+      const end    = Math.min(currentPage*PAGE_SIZE, total);
+      const maxBtn = Math.min(totalPages, 7);
+      let btns     = '';
+      for (let i = 1; i <= maxBtn; i++) {
+        btns += `<button class="sa-page-btn${i===currentPage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+      }
+      pag.innerHTML = `
+        <div class="sa-pagination-info">Showing ${start}–${end} of ${total}</div>
+        <div class="sa-pagination-btns">
+          <button class="sa-page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>
+          ${btns}
+          <button class="sa-page-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>›</button>
+        </div>`;
+    }
+
+    function goPage(p) { currentPage = p; renderTable(); }
+
+    function clearFilters() {
+      document.getElementById('logSearch').value      = '';
+      document.getElementById('logCompanyFilter').value = '';
+      document.getElementById('logActionFilter').value  = '';
+      document.getElementById('logFrom').value        = '';
+      document.getElementById('logTo').value          = '';
+      currentPage = 1;
+      renderTable();
+    }
+
+    function exportLogs() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies');
+      const logs      = SuperAudit.getAll({});
+      const data      = logs.map(l => ({
+        timestamp:    l.timestamp,
+        action:       l.action,
+        details:      l.details,
+        performedBy:  l.performedByName,
+        role:         l.performerRole,
+        company:      l.companyId ? (companies.find(c=>c.id===l.companyId)?.name || l.companyId) : 'Global',
+        impersonating:l.impersonating?.companyName || ''
+      }));
+
+      if (typeof Export !== 'undefined') {
+        Export.toCSV(data, 'sa_audit_log_' + new Date().toISOString().split('T')[0]);
+        SAToast.success('Audit log exported!');
+      } else {
+        SAToast.error('Export utility not available');
+      }
+    }
+  </script>
+</body>
+</html>

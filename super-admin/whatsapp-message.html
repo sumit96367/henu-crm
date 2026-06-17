@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Cloud API Setup | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .wa-setup-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 30px;
+    }
+    .wa-recommended {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .wa-recommended-text {
+      color: var(--sa-text-muted);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .btn-fb-connect {
+      background: #1877f2;
+      color: white;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-fb-connect:hover {
+      background: #166fe5;
+    }
+    .wa-or-divider {
+      text-align: center;
+      color: var(--sa-text-muted);
+      margin: 20px 0;
+      position: relative;
+    }
+    .wa-or-divider::before, .wa-or-divider::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 45%;
+      height: 1px;
+      background: var(--sa-border);
+    }
+    .wa-or-divider::before { left: 0; }
+    .wa-or-divider::after { right: 0; }
+    
+    .wa-alt-header {
+      background: #3b82f6;
+      color: white;
+      padding: 12px;
+      text-align: center;
+      font-size: 15px;
+      border-radius: 4px 4px 0 0;
+      margin-top: 30px;
+    }
+    .wa-alt-body {
+      border: 1px solid var(--sa-border);
+      border-top: none;
+      padding: 20px;
+      border-radius: 0 0 4px 4px;
+    }
+    
+    .wa-form-group {
+      margin-bottom: 16px;
+    }
+    .wa-form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--sa-text);
+    }
+    .wa-form-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--sa-border);
+      border-radius: 4px;
+      background: var(--sa-surface);
+      color: var(--sa-text);
+    }
+    
+    .wa-webhook-box {
+      background: #10b981;
+      padding: 20px;
+      border-radius: 4px;
+      margin-top: 24px;
+    }
+    .wa-webhook-label {
+      color: white;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .wa-webhook-value {
+      color: white;
+      font-size: 13px;
+      margin-bottom: 16px;
+      word-break: break-all;
+    }
+    .wa-btn-copy {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      margin-left: 10px;
+    }
+    .wa-btn-copy:hover {
+      background: rgba(255,255,255,0.3);
+    }
+    .wa-btn-connect {
+      width: 100%;
+      background: #6366f1;
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+    .wa-btn-connect:hover {
+      background: #4f46e5;
+    }
+  </style>
+</head>
+<body class="sa-mode">
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+  <main class="sa-main">
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">WhatsApp Cloud API Setup Connect WhatsApp Account</h1>
+      </div>
+    </div>
+    
+    <div class="sa-panel">
+      <div class="sa-panel-body">
+        <div class="wa-setup-container">
+          
+          <div class="wa-recommended">
+            <div class="wa-recommended-text">Connect WhatsApp Business (Recommended)</div>
+            <button class="btn-fb-connect" onclick="SAToast.success('Facebook Integration Launched')">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:20px;height:20px;"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+              Connect WhatsApp with Facebook
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;margin-left:4px;"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            </button>
+          </div>
+          
+          <div class="wa-or-divider">OR</div>
+          
+          <div class="wa-alt-header">
+            Connect WhatsApp Business (Alternative)
+          </div>
+          <div class="wa-alt-body">
+            <div class="wa-form-group">
+              <label class="wa-form-label">WhatsApp Phone number ID</label>
+              <input type="text" class="wa-form-input" placeholder="Enter WhatsApp Phone Number ID">
+            </div>
+            <div class="wa-form-group">
+              <label class="wa-form-label">WhatsApp Business ID</label>
+              <input type="text" class="wa-form-input" placeholder="Enter Business ID">
+            </div>
+            <div class="wa-form-group">
+              <label class="wa-form-label">Access Token</label>
+              <input type="text" class="wa-form-input" placeholder="Enter Access Token">
+            </div>
+            
+            <div class="wa-webhook-box">
+              <div class="wa-webhook-label">Webhook Callback URL</div>
+              <div class="wa-webhook-value">
+                https://guruch.com/webhook/MTAwNTM2ODEyMzQ1Njc4OTAxNzgwMjQ2MDE3 <button class="wa-btn-copy" onclick="SAToast.success('Copied')">Copy</button>
+              </div>
+              <div class="wa-webhook-label">Verify Token</div>
+              <div class="wa-webhook-value" style="margin-bottom:0; padding-bottom:16px; border-bottom:1px dashed rgba(255,255,255,0.3);">
+                MTAwNTM2ODEyMzQ1Njc4OTAxNzgwMjQ2MDE3 <button class="wa-btn-copy" onclick="SAToast.success('Copied')">Copy</button>
+              </div>
+              <button class="wa-btn-connect" onclick="SAToast.success('WhatsApp Connected')">Connect</button>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  </main>
+  
+  <!-- Core Scripts -->
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+  <script src="../assets/js/superAdminSeed.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => SAApp.init('whatsapp-message'));
+  </script>
+</body>
+</html>

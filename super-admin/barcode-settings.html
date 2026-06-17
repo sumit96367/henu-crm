@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Barcode Settings — HenuCRM Super Admin">
+  <title>Barcode Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .barcode-table th {
+      font-size: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      background: rgba(59, 130, 246, 0.1);
+      border-bottom: 2px solid var(--sa-border);
+      color: var(--sa-text);
+    }
+    .barcode-table td {
+      font-size: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Barcode Settings</h1>
+        <p class="sa-page-subtitle">Manage barcode configurations across branches</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="companyFilter" style="width:auto;min-width:180px;">
+          <option value="">All Companies</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" onclick="openAddModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Barcode Settings
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-table-wrap" style="overflow-x:auto;">
+        <table class="sa-table barcode-table">
+          <thead>
+            <tr>
+              <th>Company Name</th>
+              <th>Branch Name</th>
+              <th>Company Name View</th>
+              <th>Item Name</th>
+              <th>MRP</th>
+              <th>Our Price</th>
+              <th>Is Size</th>
+              <th>Is Color</th>
+              <th>Packing Date</th>
+              <th>Expiry Date</th>
+              <th>Custom Text</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="barcodeTableBody">
+            <tr><td colspan="12" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('barcode-settings');
+      document.getElementById('saPageTitle').textContent = 'Barcode Settings';
+
+      populateCompanyFilter();
+      renderTable();
+
+      document.getElementById('companyFilter').addEventListener('change', renderTable);
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('companyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const getFn = DB._getAll || DB.get;
+      let settings = getFn('sa_barcode_settings') || [];
+      const companyId = document.getElementById('companyFilter').value;
+
+      if (companyId) {
+        settings = settings.filter(s => s.companyId === companyId);
+      }
+
+      const tbody = document.getElementById('barcodeTableBody');
+      if (!settings.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="sa-table-empty">No barcode settings found</td></tr>';
+        return;
+      }
+
+      // Render rows if they existed (mocked for now since DB is empty)
+      tbody.innerHTML = settings.map(s => {
+        return `<tr>
+          <td>${escapeHtml(s.companyName)}</td>
+          <td>${escapeHtml(s.branchName)}</td>
+          <td>${s.showCompany ? 'Yes' : 'No'}</td>
+          <td>${s.showItem ? 'Yes' : 'No'}</td>
+          <td>${s.showMrp ? 'Yes' : 'No'}</td>
+          <td>${s.showPrice ? 'Yes' : 'No'}</td>
+          <td>${s.showSize ? 'Yes' : 'No'}</td>
+          <td>${s.showColor ? 'Yes' : 'No'}</td>
+          <td>${s.showPackingDate ? 'Yes' : 'No'}</td>
+          <td>${s.showExpiryDate ? 'Yes' : 'No'}</td>
+          <td>${escapeHtml(s.customText || '')}</td>
+          <td>
+            <div style="display:flex;gap:5px;justify-content:center;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="SAToast.info('Edit not implemented in demo')">Edit</button>
+              <button class="sa-btn sa-btn-danger sa-btn-xs" onclick="deleteSetting('${s.id}')">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      SAModal.open({
+        title: '➕ Add Barcode Settings',
+        size: 'lg',
+        confirmText: 'Save Settings',
+        content: `
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Company</label>
+              <select class="sa-select" id="bsCompany">${opts}</select>
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Branch</label>
+              <input type="text" class="sa-input" id="bsBranch" placeholder="All Branches">
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsComp"> Show Company</label>
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsItem"> Show Item</label>
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsMrp"> Show MRP</label>
+            <label class="sa-form-check"><input type="checkbox" id="bsPrice"> Show Price</label>
+          </div>
+          <div class="sa-form-row sa-mt-4">
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsSize"> Show Size</label>
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsColor"> Show Color</label>
+            <label class="sa-form-check" style="margin-right:20px;"><input type="checkbox" id="bsPack"> Show Packing</label>
+            <label class="sa-form-check"><input type="checkbox" id="bsExp"> Show Expiry</label>
+          </div>
+          <div class="sa-form-group sa-mt-4">
+            <label class="sa-label">Custom Text</label>
+            <input type="text" class="sa-input" id="bsText">
+          </div>`,
+        onConfirm: () => {
+          const compSel = document.getElementById('bsCompany');
+          const setting = {
+            companyId: compSel.value,
+            companyName: compSel.options[compSel.selectedIndex]?.text,
+            branchName: document.getElementById('bsBranch').value || 'All Branches',
+            showCompany: document.getElementById('bsComp').checked,
+            showItem: document.getElementById('bsItem').checked,
+            showMrp: document.getElementById('bsMrp').checked,
+            showPrice: document.getElementById('bsPrice').checked,
+            showSize: document.getElementById('bsSize').checked,
+            showColor: document.getElementById('bsColor').checked,
+            showPackingDate: document.getElementById('bsPack').checked,
+            showExpiryDate: document.getElementById('bsExp').checked,
+            customText: document.getElementById('bsText').value
+          };
+          DB.create('sa_barcode_settings', setting);
+          SAToast.success('Barcode settings saved');
+          SAModal.close();
+          renderTable();
+        }
+      });
+    }
+
+    function deleteSetting(id) {
+      if(confirm('Delete setting?')) {
+        DB.delete('sa_barcode_settings', id);
+        SAToast.success('Deleted');
+        renderTable();
+      }
+    }
+  </script>
+</body>
+</html>

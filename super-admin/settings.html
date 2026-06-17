@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SA Settings — HenuCRM Super Admin">
+  <title>Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">SA Settings</h1>
+        <p class="sa-page-subtitle">Super Admin account and system configuration</p>
+      </div>
+    </div>
+
+    <div class="sa-grid-2" style="align-items:start;">
+
+      <!-- SA Profile -->
+      <div class="sa-panel">
+        <div class="sa-panel-header">
+          <div class="sa-panel-title">Super Admin Profile</div>
+        </div>
+        <div class="sa-panel-body">
+          <div style="text-align:center;margin-bottom:20px;">
+            <div style="width:64px;height:64px;border-radius:50%;
+                        background:linear-gradient(135deg,var(--sa-gold),var(--sa-accent));
+                        display:flex;align-items:center;justify-content:center;
+                        margin:0 auto 12px;font-size:22px;font-weight:800;color:#fff;" id="saProfileInitials">SA</div>
+            <div style="font-weight:700;font-size:16px;" id="saProfileName">—</div>
+            <div style="font-size:12px;color:var(--sa-text-muted);" id="saProfileEmail">—</div>
+            <span class="sa-brand-badge" style="margin-top:6px;display:inline-block;">⚡ GOD MODE</span>
+          </div>
+
+          <div class="sa-form-group">
+            <label class="sa-label">Display Name</label>
+            <input type="text" class="sa-input" id="settingName">
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Email</label>
+            <input type="email" class="sa-input" id="settingEmail" readonly style="opacity:0.6;cursor:not-allowed;">
+          </div>
+          <button class="sa-btn sa-btn-primary sa-w-full sa-mt-4" onclick="saveProfile()">Save Profile</button>
+        </div>
+      </div>
+
+      <!-- Change Password -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="sa-panel">
+          <div class="sa-panel-header">
+            <div class="sa-panel-title">Change Password</div>
+          </div>
+          <div class="sa-panel-body">
+            <div class="sa-form-group">
+              <label class="sa-label">Current Password</label>
+              <input type="password" class="sa-input" id="curPwd" placeholder="••••••••">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">New Password</label>
+              <input type="password" class="sa-input" id="newPwd" placeholder="Min 8 characters">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Confirm New Password</label>
+              <input type="password" class="sa-input" id="confPwd" placeholder="••••••••">
+            </div>
+            <button class="sa-btn sa-btn-primary sa-w-full" onclick="changePassword()">Update Password</button>
+          </div>
+        </div>
+
+        <!-- System Info -->
+        <div class="sa-panel">
+          <div class="sa-panel-header">
+            <div class="sa-panel-title">System Information</div>
+          </div>
+          <div class="sa-panel-body">
+            <div style="display:flex;flex-direction:column;gap:10px;" id="sysInfo"></div>
+          </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="sa-panel" style="border:1px solid rgba(239,68,68,0.3);">
+          <div class="sa-panel-header">
+            <div class="sa-panel-title" style="color:var(--sa-danger);">⚠ Danger Zone</div>
+          </div>
+          <div class="sa-panel-body">
+            <p style="font-size:13px;color:var(--sa-text-muted);margin-bottom:16px;">
+              These actions are irreversible. Proceed with caution.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="sa-btn sa-btn-danger sa-btn-sm" onclick="clearNotifications()">Clear All Notifications</button>
+              <button class="sa-btn sa-btn-danger sa-btn-sm" onclick="clearAuditLog()">Clear Audit Log</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('settings');
+      document.getElementById('saPageTitle').textContent = 'SA Settings';
+
+      const session = SuperAuth.current();
+      if (session) {
+        const initials = session.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+        document.getElementById('saProfileInitials').textContent = initials;
+        document.getElementById('saProfileName').textContent    = session.name;
+        document.getElementById('saProfileEmail').textContent   = session.email;
+        document.getElementById('settingName').value            = session.name;
+        document.getElementById('settingEmail').value           = session.email;
+      }
+
+      renderSystemInfo();
+    });
+
+    function renderSystemInfo() {
+      const getFn = DB._getAll || DB.get;
+      const info  = [
+        ['Total Companies',    getFn('companies').filter(c=>c.status!=='deleted').length],
+        ['Total Users',        getFn('users').filter(u=>u.status!=='deleted').length],
+        ['Total Branches',     getFn('branches').filter(b=>b.status!=='deleted').length],
+        ['Subscription Plans', SubscriptionService.getAll().length],
+        ['Audit Log Entries',  getFn('sa_audit_log').length],
+        ['localStorage Size',  (JSON.stringify(localStorage).length / 1024).toFixed(1) + ' KB']
+      ];
+
+      document.getElementById('sysInfo').innerHTML = info.map(([k, v]) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--sa-border);">
+          <span style="font-size:12px;color:var(--sa-text-muted);">${k}</span>
+          <span style="font-weight:700;font-size:13px;">${v}</span>
+        </div>`).join('');
+    }
+
+    function saveProfile() {
+      const name    = document.getElementById('settingName').value.trim();
+      const session = SuperAuth.current();
+      if (!name) { SAToast.error('Name cannot be empty'); return; }
+
+      const getFn = DB._getAll || DB.get;
+      const admin = getFn(SuperAuth.SA_USERS_KEY || 'super_admins').find(a => a.id === session.saId);
+      if (admin) {
+        DB.update(SuperAuth.SA_USERS_KEY?.replace('crm_','') || 'super_admins', admin.id, { name });
+      }
+
+      SuperAuth.updateSession({ name });
+      document.getElementById('saProfileName').textContent    = name;
+      document.getElementById('saProfileInitials').textContent =
+        name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+
+      SuperAudit.log('SA_PROFILE_UPDATED', `Super Admin name updated to "${name}"`, null);
+      SAToast.success('Profile saved!');
+    }
+
+    function changePassword() {
+      const cur  = document.getElementById('curPwd').value;
+      const nw   = document.getElementById('newPwd').value;
+      const conf = document.getElementById('confPwd').value;
+
+      if (!cur || !nw || !conf) { SAToast.error('All fields are required'); return; }
+      if (nw !== conf)           { SAToast.error('New passwords do not match'); return; }
+      if (nw.length < 8)         { SAToast.error('Password must be at least 8 characters'); return; }
+      if (!/[A-Z]/.test(nw))     { SAToast.error('Password must contain an uppercase letter'); return; }
+      if (!/[0-9]/.test(nw))     { SAToast.error('Password must contain a number'); return; }
+
+      const session = SuperAuth.current();
+      const getFn   = DB._getAll || DB.get;
+      const admin   = getFn('super_admins').find(a => a.id === session.saId);
+
+      if (!admin)               { SAToast.error('Admin account not found'); return; }
+      if (admin.password !== cur){ SAToast.error('Current password is incorrect'); return; }
+
+      DB.update('super_admins', admin.id, { password: nw });
+      SuperAudit.log('SA_PASSWORD_CHANGED', 'Super Admin password updated', null);
+      SAToast.success('Password updated!');
+      document.getElementById('curPwd').value  = '';
+      document.getElementById('newPwd').value  = '';
+      document.getElementById('confPwd').value = '';
+    }
+
+    function clearNotifications() {
+      if (!confirm('Clear all SA notifications?')) return;
+      const getFn = DB._getAll || DB.get;
+      const notifs = getFn('sa_notifications');
+      notifs.forEach(n => DB.update('sa_notifications', n.id, { read: true }));
+      SAToast.success('Notifications cleared');
+      renderSystemInfo();
+    }
+
+    function clearAuditLog() {
+      if (!confirm('⚠ Clear entire audit log? This cannot be undone!')) return;
+      localStorage.removeItem('crm_sa_audit_log');
+      SAToast.warning('Audit log cleared');
+      renderSystemInfo();
+    }
+  </script>
+</body>
+</html>

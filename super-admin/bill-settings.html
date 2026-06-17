@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Bill Settings — HenuCRM Super Admin">
+  <title>Bill Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .bill-table th {
+      font-size: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      background: rgba(59, 130, 246, 0.1);
+      border-bottom: 2px solid var(--sa-border);
+      color: var(--sa-text);
+    }
+    .bill-table td {
+      font-size: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .inv-sec-title {
+      font-size: 16px; 
+      font-weight: 700; 
+      border-bottom: 1px solid var(--sa-border); 
+      padding-bottom: 8px; 
+      margin-bottom: 15px; 
+      margin-top: 25px; 
+      display: flex; 
+      align-items: center; 
+      gap: 10px;
+    }
+    .inv-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .inv-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .inv-cb-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 8px;}
+    .inv-cb-wrap input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+    
+    /* Custom Scrollbar for massive modal */
+    .sa-modal-body { max-height: 70vh; overflow-y: auto; padding-right: 10px; }
+  </style>
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Bill Settings</h1>
+        <p class="sa-page-subtitle">Configure massive bill formats, fields, and supplier details</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="companyFilter" style="width:auto;min-width:180px;">
+          <option value="">All Companies</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" onclick="openAddModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create & Update
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-table-wrap">
+        <table class="sa-table bill-table">
+          <thead>
+            <tr>
+              <th>User / Company</th>
+              <th>Bill Type</th>
+              <th>Bill Format</th>
+              <th>Name</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="billTableBody">
+            <tr><td colspan="5" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('bill-settings');
+      document.getElementById('saPageTitle').textContent = 'Bill Settings';
+
+      populateCompanyFilter();
+      renderTable();
+
+      document.getElementById('companyFilter').addEventListener('change', renderTable);
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('companyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const getFn = DB._getAll || DB.get;
+      let settings = getFn('sa_bill_settings') || [];
+      const companyId = document.getElementById('companyFilter').value;
+
+      if (companyId) {
+        settings = settings.filter(s => s.companyId === companyId);
+      }
+
+      const tbody = document.getElementById('billTableBody');
+      if (!settings.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="sa-table-empty">No bill settings found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = settings.map(s => {
+        return `<tr>
+          <td>${escapeHtml(s.companyName)}</td>
+          <td>${escapeHtml(s.type || 'Purchase')}</td>
+          <td>${escapeHtml(s.format || 'STANDARD ONE')}</td>
+          <td>${escapeHtml(s.name || 'Purchase Bill')}</td>
+          <td>
+            <div style="display:flex;gap:5px;justify-content:center;">
+              <button class="sa-btn sa-btn-danger sa-btn-xs" style="padding:2px 6px;" onclick="deleteSetting('${s.id}')">🗑️ Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Helper to generate checkboxes
+    function genCb(label, checked=false) {
+      return `<label class="inv-cb-wrap"><input type="checkbox" ${checked ? 'checked' : ''}> ${label}</label>`;
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      SAModal.open({
+        title: 'CREATE & UPDATE',
+        size: 'xl', // Extralarge modal
+        confirmText: 'Save',
+        cancelText: 'Cancel',
+        confirmClass: 'sa-btn-success',
+        cancelClass: 'sa-btn-danger',
+        content: `
+          <div class="inv-grid-2" style="margin-bottom: 20px;">
+            <!-- Left Column -->
+            <div>
+              <div class="sa-form-group"><label class="sa-label">Branches</label><select class="sa-select" id="bsCompany">${opts}</select></div>
+              <div class="sa-form-group"><label class="sa-label">Bill Format</label><select class="sa-select"><option>STANDARD ONE</option></select></div>
+              
+              <div style="border: 1px solid var(--sa-border); padding: 15px; border-radius: 4px; margin-top: 15px; background: rgba(0,0,0,0.1);">
+                <div class="sa-form-group"><label class="sa-label">Select Logo</label><input type="file" class="sa-input"></div>
+              </div>
+            </div>
+            <!-- Right Column -->
+            <div>
+              <div class="sa-form-group"><label class="sa-label">Bill Type</label><select class="sa-select" id="bsType"><option>Purchase</option></select></div>
+              <div class="sa-form-group"><label class="sa-label">Bill Name</label><input type="text" class="sa-input" id="bsName"></div>
+            </div>
+          </div>
+
+          <div class="inv-sec-title">Header Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Address', true)} ${genCb('Branch Name', true)} ${genCb('Email', true)}
+            ${genCb('Logo', true)} ${genCb('Mobile No.', true)} ${genCb('GSTIN No.', true)}
+            ${genCb('Supplier Invoice No.', true)} ${genCb('Supplier Invoice Date', true)} ${genCb('Bill Date', true)}
+            ${genCb('Dispatch Mode', true)}
+          </div>
+
+          <div class="inv-sec-title">Consignee Details <input type="checkbox"></div>
+          <div class="inv-grid-3">
+            ${genCb('Consignee Section Heading')} ${genCb('Consignee Address *')} ${genCb('Consignee Name *')}
+            ${genCb('Consignee Aadhar No.')} ${genCb('Consignee GST No.')} ${genCb('Consignee Mobile No. *')}
+            ${genCb('Consignee PAN No.')} ${genCb('Consignee Mode of Payment *')}
+          </div>
+
+          <div class="inv-sec-title">Supplier Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Supplier Section Heading')} ${genCb('Supplier Aadhar No.')} ${genCb('Supplier Address', true)}
+            ${genCb('Supplier GST No.', true)} ${genCb('Supplier Mobile No.', true)} ${genCb('Supplier Name', true)}
+            ${genCb('Supplier PAN No')} ${genCb('Drug License Number')}
+          </div>
+
+          <div class="inv-sec-title">Other Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Item Name', true)} ${genCb('HSN Code', true)} ${genCb('Qty/Unit', true)}
+            ${genCb('Deal')} ${genCb('Unit Price', true)} ${genCb('Total MRP')}
+            ${genCb('Gross Amount', true)} ${genCb('Base Price')} ${genCb('Basic Price (GST)')}
+            ${genCb('Tax Details', true)} ${genCb('Item wise Taxable Amount', true)} ${genCb('Adjustment')}
+            ${genCb('Amount', true)} ${genCb('Barcode')} ${genCb('Batch Number')}
+            ${genCb('IMEI Number')} ${genCb('Color')} ${genCb('Size')}
+            ${genCb('Currency')} ${genCb('Currency Rate')} ${genCb('Description of Goods')}
+            ${genCb('PR Disc.(%)')} ${genCb('PR Disc.')} ${genCb('Expiry Date')}
+            ${genCb('MFG Date')} ${genCb('Forwarding Charges')} ${genCb('Freight Charge', true)}
+            ${genCb('Grand Total', true)} ${genCb('Part Code')} ${genCb('Insurance Charges')}
+            ${genCb('MRP')} ${genCb('MRP Disc.')} ${genCb('MRP Disc. (%)')}
+            ${genCb('Com Disc. (%)')} ${genCb('SC Disc.')} ${genCb('L&D Disc.')}
+            ${genCb('EX Disc.')} ${genCb('Vldt. in Months')} ${genCb('Net Amount', true)}
+            ${genCb('Our Price', true)} ${genCb('Other Charges')} ${genCb('Packing Charges')}
+            ${genCb('Payment Details', true)} ${genCb('Rack No.')} ${genCb('Remark Status')}
+            ${genCb('Round Off', true)} ${genCb('Term & Condition')} ${genCb('Total Quantity')}
+            ${genCb('Total Discount', true)} ${genCb('Total Tax', true)} ${genCb('Total amount in words', true)}
+            ${genCb('Signature')} ${genCb('Consolidate Size and Quantity')}
+          </div>
+
+          <div class="inv-sec-title">Signature <input type="file" class="sa-input" style="width:250px;"></div>
+
+          <div class="inv-sec-title">Additional Fields</div>
+          <div class="inv-grid-2">
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 1</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 2</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 3</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 4</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 5</label><input type="text" class="sa-input"><input type="checkbox"></div>
+          </div>
+        `,
+        onConfirm: () => {
+          const compSel = document.getElementById('bsCompany');
+          const setting = {
+            companyId: compSel.value,
+            companyName: compSel.options[compSel.selectedIndex]?.text,
+            type: document.getElementById('bsType').value,
+            format: "STANDARD ONE",
+            name: document.getElementById('bsName').value
+          };
+          DB.create('sa_bill_settings', setting);
+          SAToast.success('Bill settings saved with massive configuration!');
+          SAModal.close();
+          renderTable();
+        }
+      });
+    }
+
+    function deleteSetting(id) {
+      if(confirm('Delete setting?')) {
+        DB.delete('sa_bill_settings', id);
+        SAToast.success('Deleted');
+        renderTable();
+      }
+    }
+  </script>
+</body>
+</html>

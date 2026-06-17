@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Manage Branches — HenuCRM Super Admin">
+  <title>Branches | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Branches</h1>
+        <p class="sa-page-subtitle">Manage branches across all companies</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="branchCompanyFilter" style="width:auto;min-width:180px;">
+          <option value="">All Companies</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" id="addBranchBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Branch
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">All Branches</div>
+        <div style="font-size:12px;color:var(--sa-text-muted);" id="branchCount">—</div>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>Branch Name</th>
+              <th>Company</th>
+              <th>Contact</th>
+              <th>Manager</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="branchTableBody">
+            <tr><td colspan="6" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('branches');
+      document.getElementById('saPageTitle').textContent = 'Branches';
+
+      populateCompanyFilter();
+      renderBranches();
+
+      document.getElementById('branchCompanyFilter').addEventListener('change', renderBranches);
+      document.getElementById('addBranchBtn').addEventListener('click', openAddModal);
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('branchCompanyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderBranches() {
+      const getFn      = DB._getAll || DB.get;
+      const companyId  = document.getElementById('branchCompanyFilter').value;
+      let branches     = getFn('branches').filter(b => b.status !== 'deleted');
+      const companies  = getFn('companies');
+      const users      = getFn('users');
+
+      if (companyId) branches = branches.filter(b => b.companyId === companyId);
+
+      document.getElementById('branchCount').textContent = `${branches.length} branches`;
+
+      const tbody = document.getElementById('branchTableBody');
+      if (!branches.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="sa-table-empty">No branches found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = branches.map(b => {
+        const company = companies.find(c => c.id === b.companyId);
+        const manager = users.find(u => u.id === b.managerId);
+        return `<tr>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(b.name)}</div>
+            ${b.isDefault ? '<span style="font-size:10px;background:var(--sa-accent-light);color:var(--sa-accent);padding:1px 6px;border-radius:10px;">HQ</span>' : ''}
+          </td>
+          <td style="font-size:12px;color:var(--sa-text-muted);">${escapeHtml(company?.name || '—')}</td>
+          <td>
+            <div style="font-size:12px;">${escapeHtml(b.phone || '—')}</div>
+            <div style="font-size:11px;color:var(--sa-text-muted);">${escapeHtml(b.email || '')}</div>
+          </td>
+          <td style="font-size:12px;">${escapeHtml(manager?.name || '—')}</td>
+          <td><span class="sa-status-badge status-${b.status}">${b.status.toUpperCase()}</span></td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="openEditModal('${b.id}')">Edit</button>
+              ${!b.isDefault
+                ? `<button class="sa-btn sa-btn-danger sa-btn-xs" onclick="deleteBranch('${b.id}','${escapeHtml(b.name).replace(/'/g,"\\'")}')">Delete</button>`
+                : '<span style="font-size:11px;color:var(--sa-text-dim);">Default</span>'}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const companyOptions = companies.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      SAModal.open({
+        title: '🌿 Add Branch',
+        size: 'lg',
+        confirmText: 'Create Branch',
+        content: `
+          <div class="sa-form-group">
+            <label class="sa-label">Company <span class="req">*</span></label>
+            <select class="sa-select" id="abCompany" onchange="populateManagerSelect(this.value)">
+              <option value="">Select company...</option>
+              ${companyOptions}
+            </select>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Branch Name <span class="req">*</span></label>
+              <input type="text" class="sa-input" id="abName" placeholder="Mumbai Office">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Branch Manager</label>
+              <select class="sa-select" id="abManager">
+                <option value="">Select manager...</option>
+              </select>
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Phone</label>
+              <input type="tel" class="sa-input" id="abPhone" placeholder="98765 43210">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Email</label>
+              <input type="email" class="sa-input" id="abEmail" placeholder="mumbai@company.com">
+            </div>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Address</label>
+            <textarea class="sa-textarea" id="abAddress" placeholder="Branch address..."></textarea>
+          </div>
+          <div id="abErrors" style="color:var(--sa-danger);font-size:12px;"></div>`,
+        onConfirm: () => {
+          const result = BranchService.create({
+            companyId:  document.getElementById('abCompany').value,
+            name:       document.getElementById('abName').value.trim(),
+            managerId:  document.getElementById('abManager').value || null,
+            phone:      document.getElementById('abPhone').value.trim(),
+            email:      document.getElementById('abEmail').value.trim(),
+            address:    document.getElementById('abAddress').value.trim()
+          });
+          if (result.success) {
+            SAToast.success(`Branch "${result.branch.name}" created!`);
+            SAModal.close();
+            renderBranches();
+          } else {
+            document.getElementById('abErrors').innerHTML = result.errors.join('<br>');
+          }
+        }
+      });
+    }
+
+    function populateManagerSelect(companyId) {
+      const getFn = DB._getAll || DB.get;
+      const users = getFn('users').filter(u => u.companyId === companyId && u.status === 'active');
+      const sel   = document.getElementById('abManager');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Select manager...</option>' +
+        users.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${u.role})</option>`).join('');
+    }
+
+    function openEditModal(branchId) {
+      const getFn  = DB._getAll || DB.get;
+      const branch = getFn('branches').find(b => b.id === branchId);
+      if (!branch) return;
+
+      SAModal.open({
+        title: `✏️ Edit Branch — ${escapeHtml(branch.name)}`,
+        confirmText: 'Save',
+        content: `
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Branch Name</label>
+              <input type="text" class="sa-input" id="ebName" value="${escapeHtml(branch.name)}">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Status</label>
+              <select class="sa-select" id="ebStatus">
+                <option value="active"   ${branch.status==='active'?'selected':''}>Active</option>
+                <option value="inactive" ${branch.status==='inactive'?'selected':''}>Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Phone</label>
+              <input type="tel" class="sa-input" id="ebPhone" value="${escapeHtml(branch.phone || '')}">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Email</label>
+              <input type="email" class="sa-input" id="ebEmail" value="${escapeHtml(branch.email || '')}">
+            </div>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Address</label>
+            <textarea class="sa-textarea" id="ebAddress">${escapeHtml(branch.address || '')}</textarea>
+          </div>`,
+        onConfirm: () => {
+          BranchService.update(branchId, {
+            name:    document.getElementById('ebName').value.trim(),
+            status:  document.getElementById('ebStatus').value,
+            phone:   document.getElementById('ebPhone').value.trim(),
+            email:   document.getElementById('ebEmail').value.trim(),
+            address: document.getElementById('ebAddress').value.trim()
+          });
+          SAToast.success('Branch updated!');
+          SAModal.close();
+          renderBranches();
+        }
+      });
+    }
+
+    function deleteBranch(id, name) {
+      SAModal.open({
+        title: '🗑️ Delete Branch',
+        size: 'sm',
+        confirmText: 'Delete',
+        confirmClass: 'sa-btn-danger',
+        content: `<p>Delete branch <strong>${escapeHtml(name)}</strong>?
+                  <br><small style="color:var(--sa-text-muted);">This is a soft delete.</small></p>`,
+        onConfirm: () => {
+          const result = BranchService.delete(id);
+          if (result.success) {
+            SAToast.success('Branch deleted');
+          } else {
+            SAToast.error(result.error);
+          }
+          SAModal.close();
+          renderBranches();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

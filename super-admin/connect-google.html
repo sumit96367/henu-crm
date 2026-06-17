@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Ads Lead | HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .google-connect-container {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 40px;
+    }
+    .google-box {
+      background: var(--sa-surface);
+      border: 1px solid var(--sa-border);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .google-box-header {
+      padding: 24px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--sa-text);
+      border-bottom: 1px solid var(--sa-border);
+    }
+    .google-tabs {
+      display: flex;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--sa-border);
+    }
+    .google-tab {
+      padding: 16px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #3b82f6;
+      border-bottom: 2px solid #3b82f6;
+      cursor: pointer;
+    }
+    .google-box-body {
+      padding: 24px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin: 24px;
+      border-radius: 4px;
+    }
+    .google-form-group {
+      margin-bottom: 20px;
+    }
+    .google-form-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--sa-text-muted);
+      margin-bottom: 6px;
+    }
+    .google-select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--sa-border);
+      border-radius: 4px;
+      background: white;
+      font-size: 13px;
+    }
+    .google-btn-connect {
+      background: #10b981;
+      color: white;
+      border: none;
+      padding: 8px 24px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .google-btn-connect:hover {
+      background: #059669;
+    }
+    .google-note {
+      padding: 16px 24px;
+      font-size: 11px;
+      color: var(--sa-text-muted);
+      text-align: center;
+      border-top: 1px solid var(--sa-border);
+      background: #fdfdfd;
+    }
+  </style>
+</head>
+<body class="sa-mode">
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+  <main class="sa-main">
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Google Ads Lead <span style="font-size:12px; font-weight:normal; color:var(--sa-text-muted);">Setup Google Ads Webhook</span></h1>
+      </div>
+    </div>
+    
+    <div class="sa-panel" style="background:transparent; border:none; box-shadow:none;">
+      <div class="sa-panel-body" style="padding:0;">
+        <div class="google-connect-container">
+          
+          <div class="google-box">
+            <div class="google-box-header">
+              Google Ads Lead Form Webhook Integration
+            </div>
+            <div class="google-tabs">
+              <div class="google-tab">Accounts Connect</div>
+            </div>
+            
+            <div class="google-box-body">
+              <div class="google-form-group">
+                <label class="google-form-label">Company</label>
+                <select class="google-select">
+                  <option>HENUOS PVT LTD</option>
+                </select>
+              </div>
+              <div class="google-form-group">
+                <label class="google-form-label">Branch</label>
+                <select class="google-select">
+                  <option>HENUOS PVT LTD</option>
+                </select>
+              </div>
+              <button class="google-btn-connect" onclick="SAToast.success('Google Ads Connected')">Connect</button>
+            </div>
+            
+            <div class="google-note">
+              <strong>Note:</strong> After adding the webhook URL and key, make sure to submit a test submission/lead from Google Ads so the data can be recorded.
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  </main>
+  
+  <!-- Core Scripts -->
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+  <script src="../assets/js/superAdminSeed.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => SAApp.init('connect-google'));
+  </script>
+</body>
+</html>

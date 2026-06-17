@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="All Users — HenuCRM Super Admin">
+  <title>Users | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">All Users</h1>
+        <p class="sa-page-subtitle">Cross-company user management and access control</p>
+      </div>
+      <div class="sa-page-actions">
+        <div class="sa-search">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="userSearch" placeholder="Search users...">
+        </div>
+        <select class="sa-select" id="userCompanyFilter" style="width:auto;min-width:160px;">
+          <option value="">All Companies</option>
+        </select>
+        <select class="sa-select" id="userRoleFilter" style="width:auto;min-width:130px;">
+          <option value="">All Roles</option>
+          <option value="admin">Admin</option>
+          <option value="manager">Manager</option>
+          <option value="sales_agent">Sales Agent</option>
+          <option value="support_agent">Support Agent</option>
+          <option value="hr_manager">HR Manager</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" onclick="openAddUserModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add User
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">Users Across All Tenants</div>
+        <div style="font-size:12px;color:var(--sa-text-muted);" id="userCount">—</div>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Company</th>
+              <th>Role</th>
+              <th>Department</th>
+              <th>Last Login</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="userTableBody">
+            <tr><td colspan="7" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sa-pagination" id="userPagination"></div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    const PAGE_SIZE = 15;
+    let allUsers    = [];
+    let currentPage = 1;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('users');
+      document.getElementById('saPageTitle').textContent = 'All Users';
+
+      populateCompanyFilter();
+      loadUsers();
+
+      ['userSearch', 'userCompanyFilter', 'userRoleFilter'].forEach(id => {
+        document.getElementById(id).addEventListener('input', debounce(() => { currentPage = 1; renderTable(); }, 200));
+        document.getElementById(id).addEventListener('change', () => { currentPage = 1; renderTable(); });
+      });
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('userCompanyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function loadUsers() {
+      const getFn = DB._getAll || DB.get;
+      allUsers    = getFn('users').filter(u => u.status !== 'deleted');
+      renderTable();
+    }
+
+    function renderTable() {
+      const search    = document.getElementById('userSearch').value.toLowerCase().trim();
+      const companyId = document.getElementById('userCompanyFilter').value;
+      const role      = document.getElementById('userRoleFilter').value;
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies');
+
+      let filtered = allUsers;
+      if (search)    filtered = filtered.filter(u =>
+        u.name?.toLowerCase().includes(search) ||
+        u.email?.toLowerCase().includes(search) ||
+        u.phone?.includes(search));
+      if (companyId) filtered = filtered.filter(u => u.companyId === companyId);
+      if (role)      filtered = filtered.filter(u => u.role === role);
+
+      document.getElementById('userCount').textContent = `${filtered.length} users`;
+
+      const total      = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      currentPage      = Math.min(currentPage, totalPages);
+      const page       = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
+
+      const tbody = document.getElementById('userTableBody');
+      if (!page.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="sa-table-empty">No users found</td></tr>';
+        document.getElementById('userPagination').innerHTML = '';
+        return;
+      }
+
+      const roleColors = {
+        admin:         'var(--sa-gold)',
+        manager:       'var(--sa-accent)',
+        sales_agent:   '#10B981',
+        support_agent: '#06B6D4',
+        hr_manager:    '#EC4899'
+      };
+
+      tbody.innerHTML = page.map(u => {
+        const company  = companies.find(c => c.id === u.companyId);
+        const rColor   = roleColors[u.role] || 'var(--sa-text-muted)';
+        const roleName = u.role?.replace(/_/g,' ').replace(/\b\w/g, l => l.toUpperCase()) || u.role;
+        const initials = (u.name || '?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+
+        return `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,${rColor},${rColor}88);
+                          display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex-shrink:0;">
+                ${initials}
+              </div>
+              <div>
+                <div style="font-weight:600;font-size:13px;">${escapeHtml(u.name)}</div>
+                <div style="font-size:11px;color:var(--sa-text-muted);">${escapeHtml(u.email)}</div>
+              </div>
+            </div>
+          </td>
+          <td style="font-size:12px;">${escapeHtml(company?.name || '—')}</td>
+          <td><span style="font-size:11px;font-weight:700;color:${rColor};">${escapeHtml(roleName)}</span></td>
+          <td style="font-size:12px;color:var(--sa-text-muted);">${escapeHtml(u.department || '—')}</td>
+          <td style="font-size:11px;color:var(--sa-text-muted);">
+            ${u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'}
+          </td>
+          <td>
+            <span class="sa-status-badge ${u.loginStatus === 'online' ? 'status-active' : 'status-inactive'}">
+              ${u.loginStatus === 'online' ? 'ONLINE' : 'OFFLINE'}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="viewUser('${u.id}')">View</button>
+              ${u.status === 'active'
+                ? `<button class="sa-btn sa-btn-danger sa-btn-xs" onclick="toggleUserStatus('${u.id}','inactive','${escapeHtml(u.name).replace(/'/g,"\\'")}')">Disable</button>`
+                : `<button class="sa-btn sa-btn-success sa-btn-xs" onclick="toggleUserStatus('${u.id}','active','${escapeHtml(u.name).replace(/'/g,"\\'")}')">Enable</button>`}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Pagination
+      const pag    = document.getElementById('userPagination');
+      const start  = (currentPage-1)*PAGE_SIZE + 1;
+      const end    = Math.min(currentPage*PAGE_SIZE, total);
+      let   btns   = '';
+      const maxBtn = Math.min(totalPages, 7);
+      for (let i = 1; i <= maxBtn; i++) {
+        btns += `<button class="sa-page-btn${i===currentPage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+      }
+      pag.innerHTML = `
+        <div class="sa-pagination-info">Showing ${start}–${end} of ${total}</div>
+        <div class="sa-pagination-btns">
+          <button class="sa-page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>
+          ${btns}
+          <button class="sa-page-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>›</button>
+        </div>`;
+    }
+
+    function goPage(p) { currentPage = p; renderTable(); }
+
+    function viewUser(userId) {
+      const getFn    = DB._getAll || DB.get;
+      const u        = getFn('users').find(u => u.id === userId);
+      if (!u) return;
+      const company  = getFn('companies').find(c => c.id === u.companyId);
+      const branch   = u.branchId ? getFn('branches').find(b => b.id === u.branchId) : null;
+
+      SAModal.open({
+        title: `👤 ${escapeHtml(u.name)}`,
+        size: 'sm',
+        showFooter: false,
+        content: `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            ${[
+              ['Email',      u.email],
+              ['Phone',      u.phone || '—'],
+              ['Role',       u.role],
+              ['Department', u.department || '—'],
+              ['Company',    company?.name || '—'],
+              ['Branch',     branch?.name || '—'],
+              ['Employee ID',u.empId || '—'],
+              ['Designation',u.designation || '—'],
+              ['Last Login', u.lastLogin ? new Date(u.lastLogin).toLocaleString() : 'Never'],
+              ['Status',     u.status]
+            ].map(([k,v]) => `
+              <div>
+                <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--sa-text-dim);font-weight:700;margin-bottom:2px;">${k}</div>
+                <div style="font-size:13px;font-weight:500;">${escapeHtml(String(v))}</div>
+              </div>`).join('')}
+          </div>`
+      });
+    }
+
+    function toggleUserStatus(userId, newStatus, name) {
+      DB.update('users', userId, { status: newStatus });
+      SAToast.success(`User "${name}" ${newStatus === 'active' ? 'enabled' : 'disabled'}`);
+      SuperAudit.log(
+        newStatus === 'active' ? 'USER_ENABLED' : 'USER_DISABLED',
+        `User "${name}" ${newStatus === 'active' ? 'enabled' : 'disabled'} by Super Admin`,
+        null
+      );
+      loadUsers();
+    }
+
+    function openAddUserModal() {
+      const getFn = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const compOpts = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      
+      const roles = ['admin', 'manager', 'sales_agent', 'support_agent', 'hr_manager'];
+      const roleOpts = roles.map(r => `<option value="${r}">${r.replace('_', ' ').toUpperCase()}</option>`).join('');
+
+      SAModal.open({
+        title: '👤 ADD USER',
+        size: 'lg',
+        confirmText: 'Submit',
+        confirmClass: 'sa-btn-primary',
+        content: `
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label" style="width:120px;display:inline-block;">Select Package:</label>
+              <select class="sa-select" id="auPackage" style="width:calc(100% - 130px);display:inline-block;">
+                <option value="">Select Package</option>
+                <option value="basic">Basic Package</option>
+                <option value="pro">Pro Package</option>
+              </select>
+            </div>
+          </div>
+          <div class="sa-form-row" style="align-items:center;margin-bottom:15px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Limit</label>
+            <input type="number" class="sa-input" id="auLimit" style="width:100px;display:inline-block;margin-right:20px;">
+            <label class="sa-label" style="width:60px;display:inline-block;">Balance</label>
+            <input type="number" class="sa-input" id="auBalance" style="width:100px;display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">First Name:-</label>
+            <input type="text" class="sa-input" id="auFirstName" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Last Name:-</label>
+            <input type="text" class="sa-input" id="auLastName" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Mobile No.:-</label>
+            <input type="text" class="sa-input" id="auMobile" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Email Id:-</label>
+            <input type="email" class="sa-input" id="auEmail" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Branch Name:-</label>
+            <select class="sa-select" id="auCompany" style="width:calc(100% - 130px);display:inline-block;">
+              <option value="">Select Branch/Company</option>
+              ${compOpts}
+            </select>
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Software Role:-</label>
+            <select class="sa-select" id="auSoftwareRole" style="width:calc(100% - 130px);display:inline-block;">
+              <option value="">Select Role</option>
+              ${roleOpts}
+            </select>
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">CRM Role:-</label>
+            <select class="sa-select" id="auCrmRole" style="width:calc(100% - 130px);display:inline-block;">
+              <option value="">Select Role</option>
+              ${roleOpts}
+            </select>
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">WA Role:-</label>
+            <select class="sa-select" id="auWaRole" style="width:calc(100% - 130px);display:inline-block;">
+              <option value="">Select Role</option>
+              <option value="wa_admin">WA Admin</option>
+              <option value="wa_agent">WA Agent</option>
+            </select>
+          </div>
+          <div class="sa-form-row" style="margin-bottom:10px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Username:-</label>
+            <input type="text" class="sa-input" id="auUsername" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-bottom:15px;">
+            <label class="sa-label" style="width:120px;display:inline-block;">Password:-</label>
+            <input type="password" class="sa-input" id="auPassword" style="width:calc(100% - 130px);display:inline-block;">
+          </div>
+          <div class="sa-form-row" style="margin-left:125px;">
+            <label class="sa-form-check">
+              <input type="checkbox" id="auOtp"> OTP Notification
+            </label>
+          </div>
+        `,
+        onConfirm: () => {
+          const companyId = document.getElementById('auCompany').value;
+          const email = document.getElementById('auEmail').value.trim();
+          const fname = document.getElementById('auFirstName').value.trim();
+          
+          if (!companyId || !email || !fname) {
+            SAToast.error('First Name, Email, and Branch are required.');
+            return;
+          }
+
+          const user = {
+            companyId: companyId,
+            name: fname + ' ' + document.getElementById('auLastName').value.trim(),
+            email: email,
+            phone: document.getElementById('auMobile').value.trim(),
+            role: document.getElementById('auSoftwareRole').value || 'sales_agent',
+            username: document.getElementById('auUsername').value.trim(),
+            password: document.getElementById('auPassword').value,
+            package: document.getElementById('auPackage').value,
+            limit: document.getElementById('auLimit').value,
+            balance: document.getElementById('auBalance').value,
+            status: 'active',
+            loginStatus: 'offline'
+          };
+
+          DB.create('users', user);
+          SAToast.success('User created successfully');
+          SAModal.close();
+          loadUsers();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

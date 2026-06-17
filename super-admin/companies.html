@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Manage Companies — HenuCRM Super Admin">
+  <title>Companies | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Companies</h1>
+        <p class="sa-page-subtitle">Manage all tenant companies, subscriptions, and access</p>
+      </div>
+      <div class="sa-page-actions">
+        <div class="sa-search">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="companySearch" placeholder="Search companies...">
+        </div>
+        <select class="sa-select" id="statusFilter" style="width:auto;min-width:130px;">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="trial">Trial</option>
+          <option value="expired">Expired</option>
+          <option value="suspended">Suspended</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" id="addCompanyBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Company
+        </button>
+      </div>
+    </div>
+
+    <!-- Company Table -->
+    <div class="sa-panel">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">All Companies</div>
+        <div style="font-size:12px;color:var(--sa-text-muted);" id="companyCount">—</div>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>GSTIN No.</th>
+              <th>Contact</th>
+              <th>Email / Username</th>
+              <th>Website</th>
+              <th>Address</th>
+              <th>Branch</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="companyTableBody">
+            <tr><td colspan="7" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sa-pagination" id="companyPagination"></div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    const PAGE_SIZE = 10;
+    let allCompanies = [];
+    let currentPage  = 1;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('companies');
+      document.getElementById('saPageTitle').textContent = 'Companies';
+      document.getElementById('saPageSubtitle').textContent = 'Full tenant management';
+
+      loadCompanies();
+
+      document.getElementById('companySearch').addEventListener('input', debounce(() => {
+        currentPage = 1; renderTable();
+      }, 300));
+
+      document.getElementById('statusFilter').addEventListener('change', () => {
+        currentPage = 1; renderTable();
+      });
+
+      document.getElementById('addCompanyBtn').addEventListener('click', openAddModal);
+
+      // Deep-link to specific company if hash present
+      if (location.hash && location.hash.length > 1) {
+        const companyId = location.hash.slice(1);
+        const c = CompanyService.find(companyId);
+        if (c) setTimeout(() => openEditModal(companyId), 500);
+      }
+    });
+
+    function loadCompanies() {
+      allCompanies = CompanyService.getAllWithStatus();
+      renderTable();
+    }
+
+    function renderTable() {
+      const search = document.getElementById('companySearch').value.toLowerCase().trim();
+      const status = document.getElementById('statusFilter').value;
+
+      let filtered = allCompanies;
+      if (search) {
+        filtered = filtered.filter(c =>
+          c.name.toLowerCase().includes(search) ||
+          c.email.toLowerCase().includes(search) ||
+          c.phone?.includes(search)
+        );
+      }
+      if (status) {
+        filtered = filtered.filter(c => c.status === status);
+      }
+
+      document.getElementById('companyCount').textContent = `${filtered.length} companies`;
+
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      currentPage = Math.min(currentPage, totalPages);
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const page  = filtered.slice(start, start + PAGE_SIZE);
+
+      const tbody = document.getElementById('companyTableBody');
+
+      if (!page.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="sa-table-empty">No companies found</td></tr>';
+        document.getElementById('companyPagination').innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = page.map(c => {
+        const planKey   = c.plan?.key || 'basic';
+        const daysLeft  = c.daysLeft;
+        const daysColor = daysLeft <= 3 ? 'var(--sa-danger)' : daysLeft <= 7 ? 'var(--sa-gold)' : 'var(--sa-text-muted)';
+
+        return `<tr>
+          <td>
+            <div style="font-weight:600;font-size:12px;">${escapeHtml(c.gstinNo || '—')}</div>
+          </td>
+          <td>
+            <div style="font-size:12px;">${escapeHtml(c.phone || '—')}</div>
+          </td>
+          <td>
+            <div style="font-size:12px;">${escapeHtml(c.email || '—')}</div>
+          </td>
+          <td>
+            <div style="font-size:12px;color:var(--sa-accent);">${escapeHtml(c.website || '—')}</div>
+          </td>
+          <td>
+            <div style="font-size:12px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(c.address || '')}">
+              ${escapeHtml(c.address || '—')}
+            </div>
+          </td>
+          <td>
+            <button class="sa-btn sa-btn-primary sa-btn-xs" style="border-radius:20px;padding:2px 10px;" onclick="window.location.href='branches.html#${c.id}'">Add ➕</button>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="openEditModal('${c.id}')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+              <button class="sa-btn sa-btn-gold sa-btn-xs" title="Enter as this company" onclick="Impersonation.startImpersonating('${c.id}')">⚡</button>
+              <button class="sa-btn sa-btn-success sa-btn-xs" onclick="quickRenew('${c.id}')">Renew</button>
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="openPlanModal('${c.id}')">Plan</button>
+              ${c.status === 'suspended'
+                ? `<button class="sa-btn sa-btn-success sa-btn-xs" onclick="activateCompany('${c.id}')">Activate</button>`
+                : `<button class="sa-btn sa-btn-danger sa-btn-xs" onclick="suspendCompany('${c.id}')">Suspend</button>`
+              }
+              <button class="sa-btn sa-btn-danger sa-btn-xs" onclick="deleteCompany('${c.id}','${escapeHtml(c.name).replace(/'/g,"\\'")}')">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      // Pagination
+      renderPagination(total, totalPages);
+    }
+
+    function renderPagination(total, totalPages) {
+      const pag = document.getElementById('companyPagination');
+      const start = (currentPage - 1) * PAGE_SIZE + 1;
+      const end   = Math.min(currentPage * PAGE_SIZE, total);
+
+      let btns = '';
+      for (let i = 1; i <= totalPages; i++) {
+        btns += `<button class="sa-page-btn${i === currentPage ? ' active' : ''}" onclick="goPage(${i})">${i}</button>`;
+      }
+
+      pag.innerHTML = `
+        <div class="sa-pagination-info">Showing ${start}–${end} of ${total}</div>
+        <div class="sa-pagination-btns">
+          <button class="sa-page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>
+          ${btns}
+          <button class="sa-page-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>›</button>
+        </div>`;
+    }
+
+    function goPage(p) { currentPage = p; renderTable(); }
+
+    /* ---- Add Company Modal ---- */
+    function openAddModal() {
+      const plans = SubscriptionService.getAll();
+      const planOptions = plans.map(p =>
+        `<option value="${p.id}">${p.name} — ₹${p.price}/mo</option>`
+      ).join('');
+
+      SAModal.open({
+        title: '🏢 Add New Company',
+        size: 'lg',
+        confirmText: 'Create Company',
+        confirmClass: 'sa-btn-primary',
+        content: `
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Company Name <span class="req">*</span></label>
+              <input type="text" class="sa-input" id="mcName" placeholder="Henuos Pvt Ltd">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Contact Person</label>
+              <input type="text" class="sa-input" id="mcContact" placeholder="John Doe">
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Email <span class="req">*</span></label>
+              <input type="email" class="sa-input" id="mcEmail" placeholder="admin@company.com">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Phone <span class="req">*</span></label>
+              <input type="tel" class="sa-input" id="mcPhone" placeholder="9876543210">
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Subscription Plan</label>
+              <select class="sa-select" id="mcPlan">
+                <option value="">Trial (14 days)</option>
+                ${planOptions}
+              </select>
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Admin Default Password</label>
+              <input type="text" class="sa-input" id="mcPassword" placeholder="Admin@123" value="Admin@123">
+            </div>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Address</label>
+            <textarea class="sa-textarea" id="mcAddress" placeholder="Company address..." style="min-height:60px;"></textarea>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">GSTIN</label>
+              <input type="text" class="sa-input" id="mcGstin" placeholder="27AAACH7409R1ZZ">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Website</label>
+              <input type="url" class="sa-input" id="mcWebsite" placeholder="https://company.com">
+            </div>
+          </div>
+          <div id="mcErrors" style="color:var(--sa-danger);font-size:12px;margin-top:8px;"></div>`,
+        onConfirm: () => {
+          const data = {
+            name:               document.getElementById('mcName').value.trim(),
+            contactPerson:      document.getElementById('mcContact').value.trim(),
+            email:              document.getElementById('mcEmail').value.trim(),
+            phone:              document.getElementById('mcPhone').value.trim(),
+            subscriptionPlanId: document.getElementById('mcPlan').value || null,
+            defaultPassword:    document.getElementById('mcPassword').value || 'Admin@123',
+            address:            document.getElementById('mcAddress').value.trim(),
+            gstinNo:            document.getElementById('mcGstin').value.trim(),
+            website:            document.getElementById('mcWebsite').value.trim()
+          };
+
+          const result = CompanyService.create(data);
+          if (result.success) {
+            SAToast.success(`Company "${result.company.name}" created!`);
+            SAModal.close();
+            loadCompanies();
+          } else {
+            document.getElementById('mcErrors').innerHTML =
+              result.errors.map(e => `• ${e}`).join('<br>');
+          }
+        }
+      });
+    }
+
+    /* ---- Edit Company Modal ---- */
+    function openEditModal(companyId) {
+      const c = CompanyService.find(companyId);
+      if (!c) { SAToast.error('Company not found'); return; }
+
+      SAModal.open({
+        title: `✏️ Edit — ${escapeHtml(c.name)}`,
+        size: 'lg',
+        confirmText: 'Save Changes',
+        content: `
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Company Name <span class="req">*</span></label>
+              <input type="text" class="sa-input" id="ecName" value="${escapeHtml(c.name)}">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Contact Person</label>
+              <input type="text" class="sa-input" id="ecContact" value="${escapeHtml(c.contactPerson || '')}">
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">Email</label>
+              <input type="email" class="sa-input" id="ecEmail" value="${escapeHtml(c.email)}">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Phone</label>
+              <input type="tel" class="sa-input" id="ecPhone" value="${escapeHtml(c.phone)}">
+            </div>
+          </div>
+          <div class="sa-form-row">
+            <div class="sa-form-group">
+              <label class="sa-label">GSTIN</label>
+              <input type="text" class="sa-input" id="ecGstin" value="${escapeHtml(c.gstinNo || '')}">
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Website</label>
+              <input type="url" class="sa-input" id="ecWebsite" value="${escapeHtml(c.website || '')}">
+            </div>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Address</label>
+            <textarea class="sa-textarea" id="ecAddress">${escapeHtml(c.address || '')}</textarea>
+          </div>`,
+        onConfirm: () => {
+          const result = CompanyService.update(companyId, {
+            name:          document.getElementById('ecName').value.trim(),
+            contactPerson: document.getElementById('ecContact').value.trim(),
+            email:         document.getElementById('ecEmail').value.trim(),
+            phone:         document.getElementById('ecPhone').value.trim(),
+            gstinNo:       document.getElementById('ecGstin').value.trim(),
+            website:       document.getElementById('ecWebsite').value.trim(),
+            address:       document.getElementById('ecAddress').value.trim()
+          });
+
+          if (result.success) {
+            SAToast.success('Company updated!');
+            SAModal.close();
+            loadCompanies();
+          } else {
+            SAToast.error(result.error || 'Update failed');
+          }
+        }
+      });
+    }
+
+    /* ---- Plan Modal ---- */
+    function openPlanModal(companyId) {
+      const c     = CompanyService.find(companyId);
+      const plans = SubscriptionService.getAll();
+
+      const options = plans.map(p => `
+        <option value="${p.id}" ${c.subscriptionPlanId === p.id ? 'selected' : ''}>
+          ${p.name} — ₹${p.price}/mo (${p.durationDays} days)
+        </option>`).join('');
+
+      SAModal.open({
+        title: `💳 Change Plan — ${escapeHtml(c?.name || '')}`,
+        size: 'sm',
+        confirmText: 'Assign Plan',
+        confirmClass: 'sa-btn-primary',
+        content: `
+          <div class="sa-form-group">
+            <label class="sa-label">Subscription Plan</label>
+            <select class="sa-select" id="pmPlan">${options}</select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Custom Duration (days) <span style="color:var(--sa-text-muted);font-weight:400;">(leave blank = plan default)</span></label>
+            <input type="number" class="sa-input" id="pmDuration" placeholder="e.g. 30" min="1">
+          </div>`,
+        onConfirm: () => {
+          const planId   = document.getElementById('pmPlan').value;
+          const duration = parseInt(document.getElementById('pmDuration').value) || null;
+          const result   = SubscriptionService.assignPlan(companyId, planId, duration);
+          if (result.success) {
+            SAToast.success(`Plan assigned! Expires: ${result.endDate}`);
+            SAModal.close();
+            loadCompanies();
+          } else {
+            SAToast.error(result.error || 'Failed to assign plan');
+          }
+        }
+      });
+    }
+
+    /* ---- Quick actions ---- */
+    function quickRenew(companyId) {
+      const result = SubscriptionService.renew(companyId, 30);
+      if (result.success) {
+        SAToast.success(`Renewed 30 days! New expiry: ${result.newEndDate}`);
+        loadCompanies();
+      } else {
+        SAToast.error(result.error || 'Renewal failed');
+      }
+    }
+
+    function suspendCompany(companyId) {
+      const c = CompanyService.find(companyId);
+      SAModal.open({
+        title: `⛔ Suspend — ${escapeHtml(c?.name || '')}`,
+        size: 'sm',
+        confirmText: 'Suspend Company',
+        confirmClass: 'sa-btn-danger',
+        content: `
+          <p style="color:var(--sa-text-muted);margin-bottom:16px;">
+            Suspending will block all users of this company from logging in.
+          </p>
+          <div class="sa-form-group">
+            <label class="sa-label">Reason</label>
+            <textarea class="sa-textarea" id="suspendReason" placeholder="Payment overdue, policy violation..."></textarea>
+          </div>`,
+        onConfirm: () => {
+          const reason = document.getElementById('suspendReason').value.trim();
+          CompanyService.suspend(companyId, reason);
+          SAToast.warning(`Company suspended.`);
+          SAModal.close();
+          loadCompanies();
+        }
+      });
+    }
+
+    function activateCompany(companyId) {
+      CompanyService.activate(companyId);
+      SAToast.success('Company reactivated!');
+      loadCompanies();
+    }
+
+    function deleteCompany(companyId, name) {
+      SAModal.open({
+        title: '🗑️ Delete Company',
+        size: 'sm',
+        confirmText: 'Soft Delete',
+        confirmClass: 'sa-btn-danger',
+        content: `<p>Are you sure you want to soft-delete <strong>${escapeHtml(name)}</strong>?
+                  <br><small style="color:var(--sa-text-muted);">Data is preserved but company will be inaccessible. This can be reversed.</small></p>`,
+        onConfirm: () => {
+          CompanyService.delete(companyId);
+          SAToast.warning(`Company deleted (soft).`);
+          SAModal.close();
+          loadCompanies();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

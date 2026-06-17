@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Invoice Settings — HenuCRM Super Admin">
+  <title>Invoice Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .inv-table th {
+      font-size: 11px;
+      padding: 10px 8px;
+      text-align: center;
+      background: rgba(59, 130, 246, 0.1);
+      border-bottom: 2px solid var(--sa-border);
+      color: var(--sa-text);
+    }
+    .inv-table td {
+      font-size: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .inv-sec-title {
+      font-size: 16px; 
+      font-weight: 700; 
+      border-bottom: 1px solid var(--sa-border); 
+      padding-bottom: 8px; 
+      margin-bottom: 15px; 
+      margin-top: 25px; 
+      display: flex; 
+      align-items: center; 
+      gap: 10px;
+    }
+    .inv-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .inv-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .inv-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .inv-cb-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 8px;}
+    .inv-cb-wrap input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+    
+    /* Custom Scrollbar for massive modal */
+    .sa-modal-body { max-height: 70vh; overflow-y: auto; padding-right: 10px; }
+  </style>
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Invoice Settings</h1>
+        <p class="sa-page-subtitle">Configure invoice formats, fields, terms, and bank details</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="companyFilter" style="width:auto;min-width:180px;">
+          <option value="">All Companies</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" onclick="openAddModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create & Update
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-table-wrap" style="overflow-x:auto;">
+        <table class="sa-table inv-table">
+          <thead>
+            <tr>
+              <th>User / Company</th>
+              <th>Invoice Type</th>
+              <th>Invoice Format</th>
+              <th>Name</th>
+              <th>Bank Name</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="invoiceTableBody">
+            <tr><td colspan="6" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('invoice-settings');
+      document.getElementById('saPageTitle').textContent = 'Invoice Settings';
+
+      populateCompanyFilter();
+      renderTable();
+
+      document.getElementById('companyFilter').addEventListener('change', renderTable);
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('companyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const getFn = DB._getAll || DB.get;
+      let settings = getFn('sa_invoice_settings') || [];
+      const companyId = document.getElementById('companyFilter').value;
+
+      if (companyId) {
+        settings = settings.filter(s => s.companyId === companyId);
+      }
+
+      const tbody = document.getElementById('invoiceTableBody');
+      if (!settings.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="sa-table-empty">No invoice settings found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = settings.map(s => {
+        return `<tr>
+          <td>${escapeHtml(s.companyName)}</td>
+          <td>${escapeHtml(s.type || 'Sale')}</td>
+          <td>${escapeHtml(s.format || 'STANDARD')}</td>
+          <td>${escapeHtml(s.name || 'Sale Invoice')}</td>
+          <td>${escapeHtml(s.bankName || '')}</td>
+          <td>
+            <div style="display:flex;gap:5px;justify-content:center;">
+              <button class="sa-btn sa-btn-danger sa-btn-xs" style="padding:2px 6px;" onclick="deleteSetting('${s.id}')">🗑️ Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Helper to generate checkboxes
+    function genCb(label, checked=false) {
+      return `<label class="inv-cb-wrap"><input type="checkbox" ${checked ? 'checked' : ''}> ${label}</label>`;
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+      SAModal.open({
+        title: 'CREATE & UPDATE',
+        size: 'xl', // Extralarge modal
+        confirmText: 'Save',
+        cancelText: 'Cancel',
+        confirmClass: 'sa-btn-success',
+        cancelClass: 'sa-btn-danger',
+        content: `
+          <div class="inv-grid-2" style="margin-bottom: 20px;">
+            <!-- Left Column -->
+            <div>
+              <div class="sa-form-group"><label class="sa-label">Branches</label><select class="sa-select" id="isCompany">${opts}</select></div>
+              <div class="sa-form-group"><label class="sa-label">Invoice Format</label><select class="sa-select"><option>STANDARD ONE</option></select></div>
+              <div class="sa-form-group"><label class="sa-label">Terms & Condition Line 1</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Terms & Condition Line 3</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Bank Name</label><input type="text" class="sa-input" id="isBankName"></div>
+              <div class="sa-form-group"><label class="sa-label">IFSC Code</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Bank Address</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Consignee Section Heading</label><input type="text" class="sa-input" value="Details of Consignee / Shipped To"></div>
+              <div class="sa-form-group"><label class="sa-label">Select QR Code</label><input type="file" class="sa-input"></div>
+            </div>
+            <!-- Right Column -->
+            <div>
+              <div class="sa-form-group"><label class="sa-label">Invoice Type</label><select class="sa-select" id="isType"><option>Sale</option></select></div>
+              <div class="sa-form-group"><label class="sa-label">Invoice Name Show On Invoice</label><input type="text" class="sa-input" id="isName"></div>
+              <div class="sa-form-group"><label class="sa-label">Terms & Condition Line 2</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Terms & Condition Line 4</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Account Name</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Account No</label><input type="text" class="sa-input"></div>
+              <div class="sa-form-group"><label class="sa-label">Customer Section Heading</label><input type="text" class="sa-input" value="Details of Receiver / Billed To"></div>
+              
+              <div style="border: 1px solid var(--sa-border); padding: 15px; border-radius: 4px; margin-top: 15px; background: rgba(0,0,0,0.1);">
+                <div style="font-size: 13px; font-weight: 600; margin-bottom: 10px;">Logo Alignment</div>
+                <div class="sa-form-group"><label class="sa-label">Select Logo</label><input type="file" class="sa-input"></div>
+                <div class="inv-grid-3">
+                  <div class="sa-form-group"><label class="sa-label">Logo Position</label><select class="sa-select"><option>left</option></select></div>
+                  <div class="sa-form-group"><label class="sa-label">Logo Align</label><select class="sa-select"><option>left</option></select></div>
+                  <div class="sa-form-group"><label class="sa-label">Logo Zoom Scale</label><input type="text" class="sa-input"></div>
+                </div>
+              </div>
+              <div class="sa-form-group" style="margin-top:15px; display:flex; align-items:center; gap: 15px;">
+                <label class="sa-label" style="margin:0;">Header Color</label>
+                <input type="color" value="#1dd384" style="width: 100px; height: 30px; padding: 0; border: none; border-radius: 4px;">
+              </div>
+            </div>
+          </div>
+          
+          <div class="inv-grid-2">
+            <div class="sa-form-group">
+              <label class="sa-label">Receiver's message (Maximum 200 characters)</label>
+              <textarea class="sa-textarea" style="height:80px;"></textarea>
+            </div>
+            <div class="sa-form-group">
+              <label class="sa-label">Other Bank Info</label>
+              <textarea class="sa-textarea" style="height:80px;"></textarea>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:30px; margin-bottom:20px;">
+            <label class="inv-cb-wrap"><input type="checkbox"> GSTR Billing required</label>
+            <div class="inv-cb-wrap" style="gap:15px;">
+              <span>Languages</span>
+              <label><input type="checkbox" checked> English</label>
+              <label><input type="checkbox"> Arabic</label>
+            </div>
+          </div>
+
+          <h2 style="font-size: 18px; font-weight: 700; margin: 30px 0 15px 0;">Hide Details</h2>
+
+          <div class="inv-sec-title">Customer Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Customer Section Heading')} ${genCb('Customer Aadhar No.')} ${genCb('Customer Address', true)}
+            ${genCb('Customer GST No.', true)} ${genCb('Customer Group')} ${genCb('Customer Mobile No.', true)}
+            ${genCb('Customer Mode of Payment', true)} ${genCb('Customer Name', true)} ${genCb('Customer PAN No')}
+            ${genCb('Customer Type')} ${genCb('Drug License Number')} ${genCb('Customer Name (Other Language)')}
+          </div>
+
+          <div class="inv-sec-title">Transport Details <input type="checkbox"></div>
+          <div class="inv-grid-3">
+            ${genCb('Distance')} ${genCb('E-Way Bill No.')} ${genCb('GR/RR No *')}
+            ${genCb('Zip code')} ${genCb('Station')} ${genCb('Transport Date *')}
+            ${genCb('Transport GSTIN')} ${genCb('Transport Mode')} ${genCb('Transport Name')}
+            ${genCb('Vehicle No.')}
+          </div>
+
+          <div class="inv-sec-title">Other Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Acknowledgement Text', true)} ${genCb('Adjustment')} ${genCb('Amount', true)}
+            ${genCb('Balance', true)} ${genCb('Barcode')} ${genCb('Batch Number')}
+            ${genCb('Business Type')} ${genCb('Category Name *')} ${genCb('Color')}
+            ${genCb('Created By')} ${genCb('Currency')} ${genCb('Currency Rate')}
+            ${genCb('Customer Sales Person')} ${genCb('Description of Goods')} ${genCb('Discount Percentage')}
+            ${genCb('Discount Amount', true)} ${genCb('Expiry Date')} ${genCb('Forwarding Charges')}
+            ${genCb('Freight Charge', true)} ${genCb('Godown')} ${genCb('Gross Amount', true)}
+            ${genCb('Grand Total', true)} ${genCb('Gross Total Tax', true)} ${genCb('HSN Code', true)}
+            ${genCb('Part Code')} ${genCb('ERP Code')} ${genCb('IMEI Number', true)}
+            ${genCb('Insurance Charges')} ${genCb('Invoice No.', true)} ${genCb('Invoice Date', true)}
+            ${genCb('Item Name', true)} ${genCb('Item wise Taxable Amount', true)} ${genCb('Item wise Total Amount', true)}
+            ${genCb('Ledger Balance')} ${genCb('MRP', true)} ${genCb('Net Amount', true)}
+            ${genCb('Transportation Charge')} ${genCb('Order No *')} ${genCb('Our Price *', true)}
+            ${genCb('Other Charge')} ${genCb('Other Bank Info')} ${genCb('Other Charges')}
+            ${genCb('Packing Charges')} ${genCb('Payment Details', true)} ${genCb('Place of Supply', true)}
+            ${genCb('QR Code')} ${genCb('Quantity', true)} ${genCb('Rack No.')}
+            ${genCb('Receivable *', true)} ${genCb('Remark Status')} ${genCb('Round Off', true)}
+            ${genCb("Receiver's Message")} ${genCb('Sales Table')} ${genCb('Item Size')}
+            ${genCb('Supply Type')} ${genCb('Tax Details', true)} ${genCb('Term & Condition')}
+            ${genCb('Total Quantity *')} ${genCb('Total Discount', true)} ${genCb('Total Tax', true)}
+            ${genCb('Total amount in words', true)} ${genCb('Total Amount Before Tax *', true)} ${genCb('Transport Vehicle No.')}
+            ${genCb('Unit')} ${genCb('Signature')}
+          </div>
+
+          <div class="inv-sec-title">Bank Details <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Account No.', true)} ${genCb('Bank Address', true)} ${genCb('Bank Name', true)}
+            ${genCb('IFSC Code', true)} ${genCb('Account Name')} ${genCb('QR Code')}
+          </div>
+
+          <div class="inv-sec-title">Company Header <input type="checkbox" checked></div>
+          <div class="inv-grid-3">
+            ${genCb('Address', true)} ${genCb('Branch Name', true)} ${genCb('Email', true)}
+            ${genCb('Logo', true)} ${genCb('Mobile No', true)} ${genCb('Organization', true)}
+            ${genCb('Telephone No.', true)} ${genCb('GSTIN No.', true)} ${genCb('Zip code', true)}
+            ${genCb('Delevery Date', true)} ${genCb('Drug License No.')}
+          </div>
+          <div class="inv-grid-2" style="margin-top:15px; max-width:600px;">
+             <div class="sa-form-group"><label class="sa-label">Header Txt Position</label><select class="sa-select"><option>left</option></select></div>
+             <div class="sa-form-group"><label class="sa-label">Header Txt Align</label><select class="sa-select"><option>left</option></select></div>
+          </div>
+
+          <div class="inv-sec-title">Consignee Details <input type="checkbox"></div>
+          <div class="inv-grid-3">
+            ${genCb('Consignee Section Heading')} ${genCb('Consignee Aadhar No.')} ${genCb('Consignee Address *')}
+            ${genCb('Consignee GST No.')} ${genCb('Consignee Mobile No. *')} ${genCb('Consignee Mode of Payment *')}
+            ${genCb('Consignee Name *')} ${genCb('Consignee PAN No.')}
+          </div>
+
+          <div class="inv-sec-title">Signature <input type="file" class="sa-input" style="width:250px;"></div>
+
+          <div class="inv-sec-title">Additional Fields</div>
+          <div class="inv-grid-2">
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 1</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 2</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 3</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 4</label><input type="text" class="sa-input"><input type="checkbox"></div>
+            <div style="display:flex;align-items:center;gap:15px;"><label class="sa-label" style="margin:0;width:50px;">Field 5</label><input type="text" class="sa-input"><input type="checkbox"></div>
+          </div>
+        `,
+        onConfirm: () => {
+          const compSel = document.getElementById('isCompany');
+          const setting = {
+            companyId: compSel.value,
+            companyName: compSel.options[compSel.selectedIndex]?.text,
+            type: document.getElementById('isType').value,
+            format: "STANDARD ONE",
+            name: document.getElementById('isName').value,
+            bankName: document.getElementById('isBankName').value,
+          };
+          DB.create('sa_invoice_settings', setting);
+          SAToast.success('Invoice settings saved with extensive configuration!');
+          SAModal.close();
+          renderTable();
+        }
+      });
+    }
+
+    function deleteSetting(id) {
+      if(confirm('Delete setting?')) {
+        DB.delete('sa_invoice_settings', id);
+        SAToast.success('Deleted');
+        renderTable();
+      }
+    }
+  </script>
+</body>
+</html>

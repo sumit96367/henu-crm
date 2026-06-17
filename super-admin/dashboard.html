@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Super Admin Dashboard — HenuCRM God-Mode Control Panel">
+  <title>Dashboard | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <!-- Sidebar -->
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+
+  <!-- Topbar -->
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <!-- Main Content -->
+  <main class="sa-main">
+
+    <!-- Page Header -->
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">God-Mode Dashboard</h1>
+        <p class="sa-page-subtitle">Complete overview of all tenants and system health</p>
+      </div>
+      <div class="sa-page-actions">
+        <button class="sa-btn sa-btn-ghost sa-btn-sm" onclick="SubscriptionService.checkAllExpiries(); SAToast.info('Expiry check complete.'); location.reload();">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Refresh
+        </button>
+        <button class="sa-btn sa-btn-primary sa-btn-sm" onclick="window.location.href='companies.html'">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Company
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="sa-stats-grid" id="saStatsGrid">
+      <!-- Rendered by JS -->
+      <div class="sa-stat-card indigo">
+        <div class="sa-stat-label">Total Companies</div>
+        <div class="sa-stat-value" data-sa-stat="totalCompanies">—</div>
+        <div class="sa-stat-sub">All tenants</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+      </div>
+      <div class="sa-stat-card green">
+        <div class="sa-stat-label">Active Companies</div>
+        <div class="sa-stat-value" data-sa-stat="activeCompanies">—</div>
+        <div class="sa-stat-sub">Live subscriptions</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+      </div>
+      <div class="sa-stat-card gold">
+        <div class="sa-stat-label">Trial / Pending</div>
+        <div class="sa-stat-value" data-sa-stat="trialCompanies">—</div>
+        <div class="sa-stat-sub">On trial period</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+      </div>
+      <div class="sa-stat-card red">
+        <div class="sa-stat-label">Expired / Suspended</div>
+        <div class="sa-stat-value" data-sa-stat="expiredCompanies">—</div>
+        <div class="sa-stat-sub">Needs renewal</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        </div>
+      </div>
+      <div class="sa-stat-card blue">
+        <div class="sa-stat-label">Total Users</div>
+        <div class="sa-stat-value" data-sa-stat="totalUsers">—</div>
+        <div class="sa-stat-sub">Across all companies</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+      </div>
+      <div class="sa-stat-card purple">
+        <div class="sa-stat-label">Expiring Soon</div>
+        <div class="sa-stat-value" data-sa-stat="expiringIn7Days">—</div>
+        <div class="sa-stat-sub">Within 7 days</div>
+        <div class="sa-stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Two-column layout: Company table + Alerts -->
+    <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start;">
+
+      <!-- Company Table Panel -->
+      <div class="sa-panel">
+        <div class="sa-panel-header">
+          <div class="sa-panel-title">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            Companies Overview
+          </div>
+          <a href="companies.html" class="sa-btn sa-btn-ghost sa-btn-xs">Manage All →</a>
+        </div>
+        <div class="sa-table-wrap">
+          <table class="sa-table" id="saDashCompanyTable">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Expires</th>
+                <th>Users</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="saDashCompanyBody">
+              <tr><td colspan="6" class="sa-table-empty">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+
+        <!-- Expiry Alerts -->
+        <div class="sa-panel">
+          <div class="sa-panel-header">
+            <div class="sa-panel-title" style="color:var(--sa-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              Expiry Alerts
+            </div>
+          </div>
+          <div class="sa-panel-body sa-panel-body-sm">
+            <div class="sa-alert-list" id="saExpiryAlerts">
+              <div style="text-align:center;color:var(--sa-text-muted);font-size:12px;padding:20px 0;">
+                Loading...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Distribution -->
+        <div class="sa-panel">
+          <div class="sa-panel-header">
+            <div class="sa-panel-title">Plan Distribution</div>
+          </div>
+          <div class="sa-panel-body sa-panel-body-sm" id="saPlanDist">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Recent Audit Log -->
+    <div class="sa-panel sa-mt-6">
+      <div class="sa-panel-header">
+        <div class="sa-panel-title">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Recent Activity
+        </div>
+        <a href="activity-log.html" class="sa-btn sa-btn-ghost sa-btn-xs">Full Log →</a>
+      </div>
+      <div class="sa-table-wrap">
+        <table class="sa-table" id="saDashAuditTable">
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Details</th>
+              <th>Performed By</th>
+              <th>Company</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="saDashAuditBody">
+            <tr><td colspan="5" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Scripts -->
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+  <script src="../assets/js/superAdminSeed.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('dashboard');
+      document.getElementById('saPageTitle').textContent = 'Dashboard';
+      document.getElementById('saPageSubtitle').textContent = 'System overview & tenant health';
+
+      renderStats();
+      renderCompanyTable();
+      renderExpiryAlerts();
+      renderPlanDist();
+      renderAuditLog();
+    });
+
+    function renderStats() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const today     = new Date().toISOString().split('T')[0];
+
+      const stats = {
+        totalCompanies:   companies.length,
+        activeCompanies:  companies.filter(c => c.status === 'active').length,
+        trialCompanies:   companies.filter(c => c.status === 'trial').length,
+        expiredCompanies: companies.filter(c => c.status === 'expired' || c.status === 'suspended').length,
+        totalUsers:       getFn('users').filter(u => u.status !== 'deleted').length,
+        expiringIn7Days:  companies.filter(c => {
+          const d = SubscriptionService._daysUntil(c.subscriptionEndDate);
+          return d >= 0 && d <= 7;
+        }).length
+      };
+
+      Object.entries(stats).forEach(([key, val]) => {
+        document.querySelectorAll(`[data-sa-stat="${key}"]`).forEach(el => {
+          el.textContent = val.toLocaleString();
+        });
+      });
+    }
+
+    function renderCompanyTable() {
+      const companies = CompanyService.getAllWithStatus().slice(0, 10);
+      const tbody = document.getElementById('saDashCompanyBody');
+
+      if (!companies.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="sa-table-empty">No companies yet. <a href="companies.html" style="color:var(--sa-accent);">Add one →</a></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = companies.map(c => {
+        const planKey  = c.plan?.key || 'basic';
+        const daysLeft = c.daysLeft;
+        const daysColor = daysLeft <= 3 ? 'var(--sa-danger)' : daysLeft <= 7 ? 'var(--sa-gold)' : 'var(--sa-text-muted)';
+
+        return `<tr>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(c.name)}</div>
+            <div style="font-size:11px;color:var(--sa-text-muted);">${escapeHtml(c.email)}</div>
+          </td>
+          <td><span class="plan-badge ${planKey}">${c.plan?.name || 'Trial'}</span></td>
+          <td><span class="sa-status-badge status-${c.status}">${c.status.toUpperCase()}</span></td>
+          <td>
+            <div style="font-size:12px;">${c.subscriptionEndDate || '—'}</div>
+            <div style="font-size:11px;color:${daysColor};">${daysLeft <= 0 ? 'Expired' : daysLeft + 'd left'}</div>
+          </td>
+          <td><span style="font-weight:600;">${c.stats?.totalUsers || 0}</span></td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="sa-btn sa-btn-gold sa-btn-xs" onclick="Impersonation.startImpersonating('${c.id}')">
+                ⚡ Enter
+              </button>
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" onclick="window.location.href='companies.html#${c.id}'">
+                Edit
+              </button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderExpiryAlerts() {
+      const getFn    = DB._getAll || DB.get;
+      const alerts   = getFn('sa_notifications')
+        .filter(n => !n.read && n.type === 'expiry_warning')
+        .sort((a, b) => a.daysLeft - b.daysLeft)
+        .slice(0, 8);
+
+      const container = document.getElementById('saExpiryAlerts');
+
+      if (!alerts.length) {
+        container.innerHTML = '<div style="text-align:center;color:var(--sa-text-muted);font-size:12px;padding:20px 0;">✅ No expiry alerts</div>';
+        return;
+      }
+
+      container.innerHTML = alerts.map(a => `
+        <div class="sa-alert-item ${a.daysLeft <= 3 ? 'critical' : 'warning'}">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.companyName)}</div>
+            <div style="font-size:11px;opacity:0.8;">${escapeHtml(a.message)}</div>
+          </div>
+          <button class="sa-btn sa-btn-xs" style="background:currentColor;color:#000;white-space:nowrap;"
+            onclick="quickRenew('${a.companyId}')">Renew</button>
+        </div>`).join('');
+    }
+
+    function renderPlanDist() {
+      const getFn     = DB._getAll || DB.get;
+      const plans     = SubscriptionService.getAll();
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const container = document.getElementById('saPlanDist');
+
+      const dist = plans.map(p => ({
+        name:  p.name,
+        key:   p.key,
+        color: p.color,
+        count: companies.filter(c => c.subscriptionPlanId === p.id).length
+      }));
+
+      const trial = companies.filter(c => !c.subscriptionPlanId || c.status === 'trial').length;
+      const total = companies.length || 1;
+
+      let html = dist.map(d => {
+        const pct = Math.round((d.count / total) * 100);
+        return `
+          <div style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <span class="plan-badge ${d.key}">${d.name}</span>
+              <span style="color:var(--sa-text-muted);">${d.count} companies</span>
+            </div>
+            <div style="height:6px;background:var(--sa-surface-3);border-radius:3px;overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${d.color};border-radius:3px;transition:width 0.6s ease;"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      if (trial > 0) {
+        const pct = Math.round((trial / total) * 100);
+        html += `
+          <div style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <span class="sa-status-badge status-trial" style="font-size:11px;">Trial</span>
+              <span style="color:var(--sa-text-muted);">${trial} companies</span>
+            </div>
+            <div style="height:6px;background:var(--sa-surface-3);border-radius:3px;overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:var(--sa-gold);border-radius:3px;"></div>
+            </div>
+          </div>`;
+      }
+
+      container.innerHTML = html || '<div style="color:var(--sa-text-muted);font-size:12px;">No data yet</div>';
+    }
+
+    function renderAuditLog() {
+      const logs  = SuperAudit.getAll({}).slice(0, 15);
+      const tbody = document.getElementById('saDashAuditBody');
+      const getFn = DB._getAll || DB.get;
+
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="sa-table-empty">No activity yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = logs.map(l => {
+        const companyName = l.companyId
+          ? (getFn('companies').find(c => c.id === l.companyId)?.name || l.companyId.substring(0,8)+'...')
+          : 'Global';
+
+        return `<tr>
+          <td><span class="sa-action-badge">${escapeHtml(l.action)}</span></td>
+          <td style="max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(l.details)}</td>
+          <td style="font-size:12px;">${escapeHtml(l.performedByName || '—')}</td>
+          <td style="font-size:12px;color:var(--sa-text-muted);">${escapeHtml(companyName)}</td>
+          <td style="font-size:11px;color:var(--sa-text-muted);white-space:nowrap;">${new Date(l.timestamp).toLocaleString()}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function quickRenew(companyId) {
+      const result = SubscriptionService.renew(companyId, 30);
+      if (result.success) {
+        SAToast.success(`Renewed! New expiry: ${result.newEndDate}`);
+        // Mark notifications read
+        const getFn = DB._getAll || DB.get;
+        getFn('sa_notifications')
+          .filter(n => n.companyId === companyId && n.type === 'expiry_warning')
+          .forEach(n => DB.update('sa_notifications', n.id, { read: true }));
+        setTimeout(() => location.reload(), 1200);
+      } else {
+        SAToast.error(result.error || 'Renewal failed');
+      }
+    }
+  </script>
+</body>
+</html>

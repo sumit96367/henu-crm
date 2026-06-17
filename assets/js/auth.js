@@ -29,6 +29,23 @@ const Auth = {
       return { success: false, message: 'Your account has been deactivated. Contact your administrator.' };
     }
 
+    // --- Multi-tenant: Check company status ---
+    if (user.companyId) {
+      const getFn  = (typeof DB._getAll !== 'undefined' ? DB._getAll : DB.get).bind(DB);
+      const company = (getFn || DB.get)('companies')?.find?.(c => c.id === user.companyId);
+      if (company) {
+        if (company.status === 'suspended') {
+          return { success: false, message: `Account suspended: ${company.suspendReason || 'Contact support.'}` };
+        }
+        if (company.status === 'deleted') {
+          return { success: false, message: 'Company account not found.' };
+        }
+        if (company.status === 'expired') {
+          return { success: false, message: 'Subscription expired. Please contact your administrator to renew.' };
+        }
+      }
+    }
+
     // Build session object
     const session = {
       userId:     user.id,
@@ -38,6 +55,8 @@ const Auth = {
       roleId:     user.roleId || user.role,
       avatar:     user.avatar || null,
       department: user.department || '',
+      companyId:  user.companyId  || null,
+      branchId:   user.branchId   || null,
       loginAt:    new Date().toISOString(),
       lastActivity: new Date().toISOString()
     };
@@ -58,7 +77,8 @@ const Auth = {
       action:      'login',
       note:        `${user.name} logged in`,
       userId:      user.id,
-      userName:    user.name
+      userName:    user.name,
+      companyId:   user.companyId || null
     });
 
     // Write to login_history (for HR Login History tab)
@@ -70,11 +90,13 @@ const Auth = {
       loginTime: new Date().toISOString(),
       logoutTime: null,
       ip:        '127.0.0.1',
-      device:    navigator.userAgent.substring(0, 80)
+      device:    navigator.userAgent.substring(0, 80),
+      companyId: user.companyId || null
     });
 
     return { success: true, message: 'Login successful!', user: session };
   },
+
 
   /** Logout the current user */
   logout(redirect = true) {

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Terms and Conditions Settings — HenuCRM Super Admin">
+  <title>T&C Settings | SA — HenuCRM</title>
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+  <style>
+    .tc-table th {
+      font-size: 11px;
+      padding: 10px 8px;
+      text-align: left;
+      background: rgba(59, 130, 246, 0.1);
+      border-bottom: 2px solid var(--sa-border);
+      color: var(--sa-text);
+    }
+    .tc-table td {
+      font-size: 13px;
+      padding: 10px 8px;
+      text-align: left;
+    }
+    .rte-toolbar {
+      background: #e5e7eb;
+      border: 1px solid #d1d5db;
+      border-radius: 4px 4px 0 0;
+      padding: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .rte-btn {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      color: #374151;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .rte-btn:hover {
+      background: #f3f4f6;
+    }
+    .rte-editor {
+      border: 1px solid #d1d5db;
+      border-top: none;
+      border-radius: 0 0 4px 4px;
+      background: #fff;
+      min-height: 120px;
+      padding: 10px;
+      color: #000;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Terms and Conditions Settings</h1>
+        <p class="sa-page-subtitle">Configure terms and conditions text for different pages</p>
+      </div>
+      <div class="sa-page-actions">
+        <select class="sa-select" id="companyFilter" style="width:auto;min-width:180px;">
+          <option value="">All Companies</option>
+        </select>
+        <button class="sa-btn sa-btn-primary" onclick="openAddModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Terms and Conditions Settings
+        </button>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-table-wrap">
+        <table class="sa-table tc-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">Sr. No.</th>
+              <th>Company Name</th>
+              <th>Page</th>
+              <th>Name</th>
+              <th>Is Default</th>
+              <th style="width: 150px; text-align: center;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tcTableBody">
+            <tr><td colspan="6" class="sa-table-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('terms-conditions');
+      document.getElementById('saPageTitle').textContent = 'Terms and Conditions';
+
+      populateCompanyFilter();
+      renderTable();
+
+      document.getElementById('companyFilter').addEventListener('change', renderTable);
+    });
+
+    function populateCompanyFilter() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const sel       = document.getElementById('companyFilter');
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const getFn = DB._getAll || DB.get;
+      let tcs = getFn('sa_terms_conditions') || [];
+      const companyId = document.getElementById('companyFilter').value;
+
+      if (companyId) {
+        tcs = tcs.filter(t => t.companyId === companyId);
+      }
+
+      const tbody = document.getElementById('tcTableBody');
+      if (!tcs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="sa-table-empty">No terms and conditions found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = tcs.map((t, idx) => {
+        return `<tr>
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(t.companyName)}</td>
+          <td>${escapeHtml(t.page)}</td>
+          <td><div style="font-weight:600;">${escapeHtml(t.name)}</div></td>
+          <td>${t.isDefault ? '<span class="sa-status-badge status-active">Yes</span>' : '<span class="sa-status-badge status-inactive">No</span>'}</td>
+          <td style="text-align:center;">
+            <div style="display:flex;gap:5px;justify-content:center;">
+              <button class="sa-btn sa-btn-ghost sa-btn-xs" style="padding:2px 8px;" onclick="SAToast.info('Edit mode not fully wired')">Edit</button>
+              <button class="sa-btn sa-btn-danger sa-btn-xs" style="padding:2px 8px;" onclick="deleteTC('${t.id}')">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openAddModal() {
+      const getFn     = DB._getAll || DB.get;
+      const companies = getFn('companies').filter(c => c.status !== 'deleted');
+      const opts      = companies.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      const pages     = ['Sale', 'Purchase', 'Quotation', 'Challan'].map(p => `<option value="${p}">${p}</option>`).join('');
+
+      SAModal.open({
+        title: '📝 CREATE & UPDATE',
+        size: 'lg',
+        confirmText: 'Submit',
+        confirmClass: 'sa-btn-success',
+        content: `
+          <div class="sa-form-group">
+            <label class="sa-label">Company Name</label>
+            <select class="sa-select" id="tcCompany">${opts}</select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Branch Name</label>
+            <select class="sa-select" id="tcBranch">
+              <option value="all">All Branches</option>
+            </select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Page</label>
+            <select class="sa-select" id="tcPage">${pages}</select>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Name</label>
+            <input type="text" class="sa-input" id="tcName" placeholder="e.g. Standard Terms">
+          </div>
+          <div class="sa-form-group" style="margin: 15px 0;">
+            <label class="sa-form-check">
+              <input type="checkbox" id="tcDefault"> Default
+            </label>
+          </div>
+          <div class="sa-form-group">
+            <label class="sa-label">Terms Conditions</label>
+            <div class="rte-toolbar">
+              <button class="rte-btn">B</button>
+              <button class="rte-btn">I</button>
+              <button class="rte-btn">U</button>
+              <button class="rte-btn">Link</button>
+              <button class="rte-btn">List</button>
+              <button class="rte-btn">Image</button>
+            </div>
+            <textarea class="rte-editor" id="tcBody" placeholder="Enter terms and conditions text..."></textarea>
+          </div>`,
+        onConfirm: () => {
+          const compSel = document.getElementById('tcCompany');
+          const name = document.getElementById('tcName').value.trim();
+          if (!name) { SAToast.error('Name is required'); return; }
+
+          const tc = {
+            companyId: compSel.value,
+            companyName: compSel.options[compSel.selectedIndex]?.text,
+            branchName: document.getElementById('tcBranch').value,
+            page: document.getElementById('tcPage').value,
+            name: name,
+            isDefault: document.getElementById('tcDefault').checked,
+            body: document.getElementById('tcBody').value
+          };
+          DB.create('sa_terms_conditions', tc);
+          SAToast.success('Terms and Conditions saved');
+          SAModal.close();
+          renderTable();
+        }
+      });
+    }
+
+    function deleteTC(id) {
+      if(confirm('Delete Terms and Conditions?')) {
+        DB.delete('sa_terms_conditions', id);
+        SAToast.success('Deleted');
+        renderTable();
+      }
+    }
+  </script>
+</body>
+</html>

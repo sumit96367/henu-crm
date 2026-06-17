@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Text Master — HenuCRM Super Admin">
+  <title>Text Master | HenuCRM</title>
+  
+  <link rel="stylesheet" href="../assets/css/super-admin.css">
+</head>
+<body class="sa-mode">
+
+  <aside class="sa-sidebar" id="sa-sidebar"></aside>
+  <header class="sa-topbar" id="sa-topbar"></header>
+
+  <main class="sa-main">
+    <div class="sa-page-header">
+      <div>
+        <h1 class="sa-page-title">Text Master</h1>
+        <p class="sa-page-subtitle">Edit the localized texts used across the system.</p>
+      </div>
+    </div>
+
+    <div class="sa-panel">
+      <div class="sa-panel-header" style="justify-content: flex-end; gap: 10px;">
+        <select class="sa-select" style="width:200px;">
+          <option>HENUOS PVT LTD</option>
+        </select>
+        <button class="sa-btn sa-btn-success" style="padding: 6px 30px; border-radius:4px;">Search</button>
+      </div>
+      <div class="sa-panel-body" style="padding-top:15px; padding-bottom:0;">
+        
+        <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-bottom:15px;">
+          <label style="font-size:13px; color:var(--sa-text-muted);">Search:</label>
+          <input type="text" class="sa-input" id="textSearch" style="width:220px; padding:4px 12px; border-radius:20px; border:1px solid var(--sa-border);" oninput="filterTable()">
+        </div>
+
+        <table class="sa-table" id="textTable">
+          <thead>
+            <tr>
+              <th style="width:60px; text-align:center;">Sr. No.</th>
+              <th style="text-align:center;">Initial Text</th>
+              <th style="text-align:center;">English</th>
+              <th style="width:80px; text-align:center;">Edit</th>
+            </tr>
+          </thead>
+          <tbody id="textTbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="../assets/js/storage.js"></script>
+  <script src="../assets/js/utils.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/rbac.js"></script>
+  <script src="../assets/js/superAuth.js"></script>
+  <script src="../assets/js/tenantManager.js"></script>
+  <script src="../assets/js/subscriptionService.js"></script>
+  <script src="../assets/js/companyService.js"></script>
+  <script src="../assets/js/impersonation.js"></script>
+  <script src="../assets/js/saApp.js"></script>
+  <script src="../assets/js/superAdminSeed.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      SAApp.init('text-edit');
+      renderTable();
+    });
+
+    const texts = [
+      "% Margin", "( Amt )", "(180 - 360 Days)", "(< 180 Days)", "(> 360 Days)", "(Alias)", "(Inclusive of all taxes)", "(Recommended Size:150px X 150px)",
+      "* To Add More Item Press 'Enter' Key On Grid !", "*Stock has been updated. please update item wise quantity.", "--Select--",
+      "0", "1", "100% Secure Payments", "2", "3", "4", "5", "6", "7", "8", "9", "a", "A.To", "A.Unit", "A/C Number", "Aadhaar No.", "Aadhar No.",
+      "Aadhar Number", "About Us", "Absent", "Accept", "Accepted", "Account", "Account Balance As Per Ledger On", "Account Group", "Account Master",
+      "Account Name", "Account Name Lists", "Account No.", "Account Number", "Accounts", "Accounts/Ladgers", "Action", "Action for Customer",
+      "Action for Team", "Actions", "Active", "Active Employee", "Active User", "Active Users", "Actual Bank Balance As On", "Actual Qty", "Add",
+      "ADD ACCOUNT", "Add Account Group", "Add Advance Payment", "Add Available Cash", "Add Bank / UPI", "Add BarCode", "Add Bill Of Material",
+      "Add Bill Of Material Master", "Add Bom", "Add Branch", "Add City", "Add Client Testimonials", "Add Company", "Add Coupon", "Add Customer",
+      "Add Customer Group", "ADD DELIVERY PINCODE", "Add Description", "Add Details", "Add Discount Coupon", "Add Discounted Offers", "Add Email Settings",
+      "Add Employee", "Add Expense", "Add FAQ", "Add Financial Year", "Add GST(Tax)", "Add Images", "Add Interview Status", "Add Invoice Settings",
+      "Add Item", "Add Item Group", "Add Lead Status", "Add Material Master", "ADD MODE DISPATCH", "add Module", "Add Module Name", "ADD Multi",
+      "Add Multiple Prices", "Add New Customer", "Add New Role", "Add New Work", "Add Offer", "Add Payment", "Add Payment Details", "Add Payment Term",
+      "Add Production Voucher", "Add Reasons", "Add Receipt", "Add Role", "Add Row", "Add Scheme", "Add SEO", "Add Serial No.", "Add Service"
+    ];
+
+    function renderTable() {
+      const tbody = document.getElementById('textTbody');
+      tbody.innerHTML = texts.map((t, i) => `
+        <tr class="text-row">
+          <td style="text-align:center;">${i + 1}</td>
+          <td class="text-val" style="text-align:center;">${SAApp._esc(t)}</td>
+          <td style="text-align:center;">${SAApp._esc(t)}</td>
+          <td style="text-align:center;">
+            <button class="sa-btn sa-btn-icon" style="background:#1e3a8a; color:#fff; border-radius:4px; padding:4px 10px;" title="Edit">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function filterTable() {
+      const query = document.getElementById('textSearch').value.toLowerCase();
+      const rows = document.querySelectorAll('.text-row');
+      rows.forEach(row => {
+        const txt = row.querySelector('.text-val').textContent.toLowerCase();
+        row.style.display = txt.includes(query) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>
